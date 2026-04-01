@@ -1,28 +1,28 @@
-# Contributing to Autoresearch
+# 为 Autoresearch 做贡献
 
-Thanks for wanting to make autoresearch better. Whether you're fixing a typo, adding examples, creating a new sub-command, or improving the loop protocol — this guide will get you up and running fast.
+感谢你希望让 autoresearch 变得更好。无论是修复错别字、添加示例、创建新子命令，还是改进循环协议——本指南都能帮你快速上手。
 
-## Quick Start
+## 快速开始
 
-Autoresearch is Markdown files that Claude Code discovers from `skills/` and `commands/` directories. No build step, no compilation — edit a `.md` file, invoke the skill, see your changes.
+Autoresearch 是由 Claude Code 从 `skills/` 和 `commands/` 目录中发现的 Markdown 文件。无需构建步骤，无需编译——编辑 `.md` 文件，调用 skill，即可看到你的更改生效。
 
 ```bash
-# 1. Clone the repo
+# 1. 克隆仓库
 git clone https://github.com/uditgoenka/autoresearch.git
 cd autoresearch
 
-# 2. Copy to your local Claude Code (for testing)
+# 2. 复制到本地 Claude Code（用于测试）
 cp -r claude-plugin/skills/autoresearch ~/.claude/skills/autoresearch
 cp -r claude-plugin/commands/autoresearch ~/.claude/commands/autoresearch
 cp claude-plugin/commands/autoresearch.md ~/.claude/commands/autoresearch.md
 
-# 3. Or symlink for live editing (recommended for development)
+# 3. 或使用符号链接进行实时编辑（推荐用于开发）
 ln -s $(pwd)/claude-plugin/skills/autoresearch ~/.claude/skills/autoresearch
 ln -s $(pwd)/claude-plugin/commands/autoresearch ~/.claude/commands/autoresearch
 ln -s $(pwd)/claude-plugin/commands/autoresearch.md ~/.claude/commands/autoresearch.md
 ```
 
-When done developing, replace symlinks with stable copies:
+开发完成后，将符号链接替换为稳定副本：
 ```bash
 rm ~/.claude/skills/autoresearch ~/.claude/commands/autoresearch ~/.claude/commands/autoresearch.md
 cp -r claude-plugin/skills/autoresearch ~/.claude/skills/autoresearch
@@ -30,180 +30,180 @@ cp -r claude-plugin/commands/autoresearch ~/.claude/commands/autoresearch
 cp claude-plugin/commands/autoresearch.md ~/.claude/commands/autoresearch.md
 ```
 
-## Repository Structure
+## 仓库结构
 
 ```
 autoresearch/
-├── README.md                                      ← Project overview + quick start
-├── .gitignore                                     ← Excludes local .claude/ state
+├── README.md                                      ← 项目概述 + 快速上手
+├── .gitignore                                     ← 排除本地 .claude/ 状态
 ├── .claude-plugin/
-│   └── marketplace.json                           ← Plugin marketplace manifest (source: ./claude-plugin)
-├── claude-plugin/                                 ← DISTRIBUTION — what users install
+│   └── marketplace.json                           ← 插件市场清单（来源：./claude-plugin）
+├── claude-plugin/                                 ← 分发包——用户安装的内容
 │   ├── .claude-plugin/
-│   │   └── plugin.json                            ← Plugin metadata + version
+│   │   └── plugin.json                            ← 插件元数据 + 版本
 │   ├── commands/
-│   │   ├── autoresearch.md                        ← Main /autoresearch command
+│   │   ├── autoresearch.md                        ← 主 /autoresearch 命令
 │   │   └── autoresearch/
-│   │       ├── plan.md                            ← /autoresearch:plan registration
-│   │       ├── security.md                        ← /autoresearch:security registration
-│   │       ├── ship.md                            ← /autoresearch:ship registration
-│   │       ├── debug.md                           ← /autoresearch:debug registration
-│   │       ├── fix.md                             ← /autoresearch:fix registration
-│   │       ├── scenario.md                        ← /autoresearch:scenario registration
-│   │       ├── predict.md                         ← /autoresearch:predict registration
-│   │       └── learn.md                           ← /autoresearch:learn registration
+│   │       ├── plan.md                            ← /autoresearch:plan 注册
+│   │       ├── security.md                        ← /autoresearch:security 注册
+│   │       ├── ship.md                            ← /autoresearch:ship 注册
+│   │       ├── debug.md                           ← /autoresearch:debug 注册
+│   │       ├── fix.md                             ← /autoresearch:fix 注册
+│   │       ├── scenario.md                        ← /autoresearch:scenario 注册
+│   │       ├── predict.md                         ← /autoresearch:predict 注册
+│   │       └── learn.md                           ← /autoresearch:learn 注册
 │   └── skills/
 │       └── autoresearch/
-│           ├── SKILL.md                           ← Main skill (loaded by Claude Code)
+│           ├── SKILL.md                           ← 主 skill（由 Claude Code 加载）
 │           └── references/
-│               ├── autonomous-loop-protocol.md    ← 8-phase loop protocol
-│               ├── core-principles.md             ← 7 universal principles
-│               ├── plan-workflow.md               ← Plan wizard protocol
-│               ├── security-workflow.md           ← Security audit protocol
-│               ├── ship-workflow.md               ← Ship workflow protocol
-│               ├── debug-workflow.md              ← Debug loop protocol
-│               ├── fix-workflow.md                ← Fix loop protocol
-│               ├── scenario-workflow.md           ← Scenario exploration protocol
-│               ├── predict-workflow.md            ← Multi-persona swarm prediction workflow
-│               ├── learn-workflow.md              ← Learn/documentation engine protocol
-│               └── results-logging.md             ← TSV tracking format
-├── .claude/                                       ← LOCAL development (gitignored except autoresearch)
-│   ├── commands/autoresearch/                     ← Dev copies of commands
-│   └── skills/autoresearch/                       ← Dev copies of skills
-├── guide/                                         ← Comprehensive guides — one per command
-│   ├── README.md                                  ← Guide index
-│   ├── getting-started.md                         ← Installation, core concepts, FAQ
-│   ├── autoresearch.md                            ← The autonomous loop
-│   ├── autoresearch-plan.md                       ← Setup wizard
-│   ├── autoresearch-debug.md                      ← Bug hunter
-│   ├── autoresearch-fix.md                        ← Error crusher
-│   ├── autoresearch-security.md                   ← Security auditor
-│   ├── autoresearch-ship.md                       ← Shipping workflow
-│   ├── autoresearch-scenario.md                   ← Scenario explorer
-│   ├── autoresearch-predict.md                    ← Multi-persona swarm prediction
-│   ├── autoresearch-learn.md                      ← Documentation engine
-│   ├── chains-and-combinations.md                 ← Multi-command pipelines
-│   ├── examples-by-domain.md                      ← Real-world examples by domain
-│   ├── advanced-patterns.md                       ← Guards, MCP, CI/CD, FAQ
-│   └── scenario/                                  ← Scenario-specific guides
-│       └── README.md                              ← Scenario guide index
-├── COMPARISON.md                                  ← Feature comparison with alternatives
-├── CONTRIBUTING.md                                ← You are here
-├── LICENSE                                        ← MIT License
+│               ├── autonomous-loop-protocol.md    ← 8 阶段循环协议
+│               ├── core-principles.md             ← 7 条通用原则
+│               ├── plan-workflow.md               ← Plan 向导协议
+│               ├── security-workflow.md           ← 安全审计协议
+│               ├── ship-workflow.md               ← Ship 工作流协议
+│               ├── debug-workflow.md              ← Debug 循环协议
+│               ├── fix-workflow.md                ← Fix 循环协议
+│               ├── scenario-workflow.md           ← 场景探索协议
+│               ├── predict-workflow.md            ← 多角色群体预测工作流
+│               ├── learn-workflow.md              ← Learn/文档引擎协议
+│               └── results-logging.md             ← TSV 追踪格式
+├── .claude/                                       ← 本地开发（gitignore，autoresearch 除外）
+│   ├── commands/autoresearch/                     ← 命令的开发副本
+│   └── skills/autoresearch/                       ← skill 的开发副本
+├── guide/                                         ← 综合指南——每个命令一份
+│   ├── README.md                                  ← 指南索引
+│   ├── getting-started.md                         ← 安装、核心概念、FAQ
+│   ├── autoresearch.md                            ← 自主循环
+│   ├── autoresearch-plan.md                       ← 设置向导
+│   ├── autoresearch-debug.md                      ← Bug 猎手
+│   ├── autoresearch-fix.md                        ← 错误清除器
+│   ├── autoresearch-security.md                   ← 安全审计器
+│   ├── autoresearch-ship.md                       ← 发布工作流
+│   ├── autoresearch-scenario.md                   ← 场景探索器
+│   ├── autoresearch-predict.md                    ← 多角色群体预测
+│   ├── autoresearch-learn.md                      ← 文档引擎
+│   ├── chains-and-combinations.md                 ← 多命令流水线
+│   ├── examples-by-domain.md                      ← 按领域划分的真实案例
+│   ├── advanced-patterns.md                       ← Guards、MCP、CI/CD、FAQ
+│   └── scenario/                                  ← 场景专用指南
+│       └── README.md                              ← 场景指南索引
+├── COMPARISON.md                                  ← 与其他方案的功能对比
+├── CONTRIBUTING.md                                ← 你正在阅读此文件
+├── LICENSE                                        ← MIT 许可证
 └── scripts/
-    ├── release.sh                                 ← Release script (version bump + PR + tag)
-    └── release.md                                 ← Release process documentation
+    ├── release.sh                                 ← 发布脚本（版本号升级 + PR + tag）
+    └── release.md                                 ← 发布流程文档
 ```
 
-### What Each File Does
+### 各文件说明
 
-| File | Purpose | Edit when... |
+| 文件 | 用途 | 何时编辑 |
 |------|---------|-------------|
-| `SKILL.md` | Main entry point. Sub-command routing, setup phase, loop pseudocode, domain table. | Adding sub-commands, changing activation triggers, updating loop behavior |
-| `references/autonomous-loop-protocol.md` | 8-phase loop protocol with rules for each phase. | Changing how the loop works (review, ideate, modify, commit, verify, guard, decide, log) |
-| `references/core-principles.md` | 7 universal principles from Karpathy's autoresearch. | Refining principles or adding new ones |
-| `references/plan-workflow.md` | `/autoresearch:plan` wizard protocol. | Changing planning flow, question types, metric suggestions |
-| `references/security-workflow.md` | `/autoresearch:security` audit protocol. | Adding OWASP checks, red-team personas, report structure |
-| `references/ship-workflow.md` | `/autoresearch:ship` shipping workflow. | Adding ship types, checklists, rollback actions |
-| `references/debug-workflow.md` | `/autoresearch:debug` bug-hunting protocol. | Adding investigation techniques, bug patterns, domain checklists |
-| `references/fix-workflow.md` | `/autoresearch:fix` error repair protocol. | Adding fix strategies, anti-patterns, language-specific patterns |
-| `references/scenario-workflow.md` | `/autoresearch:scenario` scenario exploration. | Adding domains, dimensions, output formats |
-| `references/predict-workflow.md` | `/autoresearch:predict` multi-persona swarm prediction workflow (751 lines). | Adding prediction personas, confidence models, output formats |
-| `references/learn-workflow.md` | `/autoresearch:learn` documentation engine protocol. | Adding doc types, validation checks, generation templates |
-| `references/results-logging.md` | TSV log format and reporting rules. | Changing log columns, summary format, reporting intervals |
-| `claude-plugin/commands/autoresearch/*.md` | Sub-command registration files. | Adding new sub-commands (creates the `/autoresearch:name` slash command) |
-| `claude-plugin/.claude-plugin/plugin.json` | Plugin metadata + version. | Version bumps (use `scripts/release.sh`) |
-| `README.md` | Public overview, commands table, quick start. | Adding features, updating commands, documenting changes |
-| `guide/*.md` | Individual command guides, examples, advanced patterns. | Adding scenarios, command combinations, domain examples |
-| `guide/scenario/` | Scenario-specific guides and domain examples. | Adding scenario domains, edge case patterns |
-| `COMPARISON.md` | Feature comparison with alternatives. | Updating subcommand count, adding new capabilities to comparison table |
+| `SKILL.md` | 主入口点。子命令路由、设置阶段、循环伪代码、领域表。 | 添加子命令、更改激活触发器、更新循环行为时 |
+| `references/autonomous-loop-protocol.md` | 包含各阶段规则的 8 阶段循环协议。 | 更改循环工作方式（审查、构想、修改、提交、验证、守卫、决策、记录）时 |
+| `references/core-principles.md` | Karpathy autoresearch 的 7 条通用原则。 | 精炼原则或添加新原则时 |
+| `references/plan-workflow.md` | `/autoresearch:plan` 向导协议。 | 更改规划流程、问题类型、指标建议时 |
+| `references/security-workflow.md` | `/autoresearch:security` 审计协议。 | 添加 OWASP 检查、红队角色、报告结构时 |
+| `references/ship-workflow.md` | `/autoresearch:ship` 发布工作流。 | 添加发布类型、检查清单、回滚操作时 |
+| `references/debug-workflow.md` | `/autoresearch:debug` Bug 猎杀协议。 | 添加调查技术、Bug 模式、领域检查清单时 |
+| `references/fix-workflow.md` | `/autoresearch:fix` 错误修复协议。 | 添加修复策略、反模式、特定语言模式时 |
+| `references/scenario-workflow.md` | `/autoresearch:scenario` 场景探索。 | 添加领域、维度、输出格式时 |
+| `references/predict-workflow.md` | `/autoresearch:predict` 多角色群体预测工作流（751 行）。 | 添加预测角色、置信度模型、输出格式时 |
+| `references/learn-workflow.md` | `/autoresearch:learn` 文档引擎协议。 | 添加文档类型、验证检查、生成模板时 |
+| `references/results-logging.md` | TSV 日志格式和报告规则。 | 更改日志列、摘要格式、报告间隔时 |
+| `claude-plugin/commands/autoresearch/*.md` | 子命令注册文件。 | 添加新子命令时（创建 `/autoresearch:name` 斜杠命令） |
+| `claude-plugin/.claude-plugin/plugin.json` | 插件元数据 + 版本。 | 版本号升级时（使用 `scripts/release.sh`） |
+| `README.md` | 公开概述、命令表、快速上手。 | 添加功能、更新命令、记录变更时 |
+| `guide/*.md` | 各命令指南、示例、高级模式。 | 添加场景、命令组合、领域示例时 |
+| `guide/scenario/` | 场景专用指南和领域示例。 | 添加场景领域、边缘案例模式时 |
+| `COMPARISON.md` | 与其他方案的功能对比。 | 更新子命令数量、向对比表添加新功能时 |
 
-## What to Contribute
+## 可贡献的内容
 
-### High-Value Contributions
+### 高价值贡献
 
-| Type | Examples | Difficulty |
+| 类型 | 示例 | 难度 |
 |------|----------|-----------|
-| **New domain examples** | Add to `guide/examples-by-domain.md` | Easy |
-| **Verification script templates** | Reusable scripts for common metrics | Easy |
-| **Bug fixes** | Loop edge cases, incorrect behavior | Medium |
-| **New sub-commands** | `/autoresearch:refactor`, `/autoresearch:test` | Medium |
-| **New ship types** | Additional checklist types for `/autoresearch:ship` | Medium |
-| **OWASP/STRIDE additions** | New security checks for `/autoresearch:security` | Medium |
-| **New scenario domains** | Additional domain templates for `/autoresearch:scenario` | Medium |
-| **Protocol improvements** | Better stuck-detection, smarter ideation | Hard |
-| **MCP integration patterns** | Database, API, analytics verification examples | Hard |
+| **新领域示例** | 添加到 `guide/examples-by-domain.md` | 简单 |
+| **验证脚本模板** | 常见指标的可复用脚本 | 简单 |
+| **Bug 修复** | 循环边缘案例、错误行为 | 中等 |
+| **新子命令** | `/autoresearch:refactor`、`/autoresearch:test` | 中等 |
+| **新发布类型** | 为 `/autoresearch:ship` 添加额外检查清单类型 | 中等 |
+| **OWASP/STRIDE 补充** | 为 `/autoresearch:security` 添加新安全检查 | 中等 |
+| **新场景领域** | 为 `/autoresearch:scenario` 添加额外领域模板 | 中等 |
+| **协议改进** | 更好的卡住检测、更智能的构想 | 困难 |
+| **MCP 集成模式** | 数据库、API、分析验证示例 | 困难 |
 
-### Low-Value (Please Don't)
+### 低价值（请勿提交）
 
-- Reformatting or restructuring existing files without functional changes
-- Adding comments to explain obvious things
-- Changing naming conventions or style
-- Whitespace-only changes
+- 在没有功能性变更的情况下重新格式化或重构现有文件
+- 添加解释显而易见内容的注释
+- 更改命名约定或风格
+- 仅含空白字符的更改
 
-## Day-to-Day Workflow
+## 日常工作流
 
 ```bash
-# 1. Fork and clone
+# 1. Fork 并克隆
 gh repo fork uditgoenka/autoresearch --clone
 cd autoresearch
 
-# 2. Create a feature branch
+# 2. 创建功能分支
 git checkout -b feat/your-feature-name
 
-# 3. Symlink for live testing
+# 3. 符号链接用于实时测试
 ln -s $(pwd)/claude-plugin/skills/autoresearch ~/.claude/skills/autoresearch
 ln -s $(pwd)/claude-plugin/commands/autoresearch ~/.claude/commands/autoresearch
 ln -s $(pwd)/claude-plugin/commands/autoresearch.md ~/.claude/commands/autoresearch.md
 
-# 4. Make your changes
-# Edit skill files, reference files, commands, docs, etc.
+# 4. 做出你的修改
+# 编辑 skill 文件、引用文件、命令、文档等
 
-# 5. Test in Claude Code (changes are live via symlink)
-# Open Claude Code in any project and invoke the relevant command
+# 5. 在 Claude Code 中测试（通过符号链接，修改实时生效）
+# 在任意项目中打开 Claude Code 并调用相关命令
 
-# 6. Commit with conventional format
+# 6. 以规范格式提交
 git add -A
 git commit -m "feat: add guard rework timeout after 60 seconds"
 
-# 7. Push and create PR
+# 7. 推送并创建 PR
 git push -u origin feat/your-feature-name
 gh pr create --title "feat: your feature" --body "## Summary\n- What changed\n- Why"
 ```
 
-## Commit Messages
+## 提交消息规范
 
-We use [conventional commits](https://www.conventionalcommits.org/):
+我们使用 [conventional commits](https://www.conventionalcommits.org/)：
 
-| Prefix | When |
+| 前缀 | 使用时机 |
 |--------|------|
-| `feat:` | New feature or sub-command |
-| `fix:` | Bug fix in existing behavior |
-| `docs:` | Documentation-only changes |
-| `refactor:` | Restructuring without behavior change |
-| `chore:` | Maintenance (CI, config, tooling, version bumps) |
+| `feat:` | 新功能或新子命令 |
+| `fix:` | 修复现有行为的 Bug |
+| `docs:` | 仅文档更改 |
+| `refactor:` | 不改变行为的重构 |
+| `chore:` | 维护性工作（CI、配置、工具、版本号升级） |
 
-## Pull Request Guidelines
+## Pull Request 指南
 
-1. **One PR = one feature.** Don't bundle unrelated changes.
-2. **Branch from `master`.** Target `master` as base.
-3. **Descriptive title.** Use conventional commit format.
-4. **Write a good body.** Explain what changed, why, and how to test it.
-5. **Update docs.** If you add a feature, update the relevant docs:
-   - `SKILL.md` — register sub-commands, update activation triggers
-   - `README.md` — commands table, quick decision guide, repo structure, FAQ
-   - `guide/` — add individual command guide or update existing ones
-   - `guide/scenario/` — update scenario guides if adding new domains or patterns
-   - `guide/examples-by-domain.md` — add copy-paste examples for new features
-   - `COMPARISON.md` — update subcommand count and feature comparison table
-6. **Don't bump the version.** Maintainers handle version bumps via `scripts/release.sh`.
-7. **Keep files focused.** Don't modify files unrelated to your change.
+1. **一个 PR = 一个功能。** 不要将无关更改捆绑在一起。
+2. **从 `master` 分支创建。** 以 `master` 作为目标分支。
+3. **标题要有描述性。** 使用 conventional commit 格式。
+4. **写好 PR 正文。** 解释改动了什么、为什么改、如何测试。
+5. **更新文档。** 如果你添加了功能，更新相关文档：
+   - `SKILL.md` — 注册子命令、更新激活触发器
+   - `README.md` — 命令表、快速决策指南、仓库结构、FAQ
+   - `guide/` — 添加各命令指南或更新现有指南
+   - `guide/scenario/` — 如果添加了新领域或模式，更新场景指南
+   - `guide/examples-by-domain.md` — 为新功能添加即用示例
+   - `COMPARISON.md` — 更新子命令数量和功能对比表
+6. **不要升级版本号。** 维护者通过 `scripts/release.sh` 处理版本升级。
+7. **保持文件专注。** 不要修改与你的更改无关的文件。
 
-### PR Template
+### PR 模板
 
 ```markdown
 ## Summary
-- What changed and why
+- 改动了什么以及为什么
 
 ## Files Changed
 | File | Change |
@@ -217,105 +217,105 @@ We use [conventional commits](https://www.conventionalcommits.org/):
 3. Verify Rust-specific strategies are applied
 ```
 
-## Adding a New Sub-Command
+## 添加新子命令
 
-Follow this pattern when adding a command like `/autoresearch:yourcommand`:
+添加类似 `/autoresearch:yourcommand` 的命令时，请遵循以下模式：
 
-### 1. Create the reference file
+### 1. 创建引用文件
 
 ```
 claude-plugin/skills/autoresearch/references/your-workflow.md
 ```
 
-Contains: full protocol, phases, rules, examples, flags, error recovery, composite metric, output directory structure.
+包含：完整协议、各阶段、规则、示例、标志、错误恢复、复合指标、输出目录结构。
 
-### 2. Create the command registration file
+### 2. 创建命令注册文件
 
 ```
 claude-plugin/commands/autoresearch/yourcommand.md
 ```
 
-This thin wrapper tells Claude Code to load SKILL.md + your reference file and execute the workflow.
+这个轻量包装器告诉 Claude Code 加载 SKILL.md + 你的引用文件并执行工作流。
 
-### 3. Register in SKILL.md
+### 3. 在 SKILL.md 中注册
 
-Add to the subcommands table:
+在子命令表中添加：
 ```markdown
-| `/autoresearch:yourcommand` | Description of what it does |
+| `/autoresearch:yourcommand` | 功能描述 |
 ```
 
-Add a full sub-command section with:
-- `Load: references/your-workflow.md` directive
-- Numbered phase summary
-- Usage examples with flags
-- Key behaviors and composite metric
+添加完整子命令节，包含：
+- `Load: references/your-workflow.md` 指令
+- 编号阶段摘要
+- 带标志的使用示例
+- 关键行为和复合指标
 
-Add to the "When to Activate" section:
+在"激活时机"节中添加：
 ```markdown
-- User invokes `/autoresearch:yourcommand` → run your workflow
-- User says "relevant trigger phrases" → run your workflow
+- 用户调用 `/autoresearch:yourcommand` → 运行你的工作流
+- 用户说"相关触发短语" → 运行你的工作流
 ```
 
-Add to the interactive setup gate table.
+添加到交互式设置门控表中。
 
-### 4. Update all docs
+### 4. 更新所有文档
 
-| Doc | What to Update |
+| 文档 | 需要更新的内容 |
 |-----|---------------|
-| `README.md` | Commands table, Quick Decision Guide, dedicated section, repo structure, FAQ |
-| `guide/` | Individual command guide, chains-and-combinations, examples-by-domain, advanced-patterns |
-| `guide/scenario/` | Scenario guide chain suggestions (if relevant to scenario workflows) |
-| `COMPARISON.md` | Update subcommand count and feature comparison table |
-| `CONTRIBUTING.md` | Repo structure tree, "What Each File Does" table |
+| `README.md` | 命令表、快速决策指南、专用节、仓库结构、FAQ |
+| `guide/` | 各命令指南、chains-and-combinations、examples-by-domain、advanced-patterns |
+| `guide/scenario/` | 场景指南链接建议（如与场景工作流相关） |
+| `COMPARISON.md` | 更新子命令数量和功能对比表 |
+| `CONTRIBUTING.md` | 仓库结构树、"各文件说明"表 |
 
-## Testing Your Changes
+## 测试你的更改
 
-No automated test suite — autoresearch is Markdown instructions, not code. Testing means using it:
+没有自动化测试套件——autoresearch 是 Markdown 指令，不是代码。测试意味着实际使用：
 
-1. **Symlink your working tree** (see Quick Start)
-2. **Open Claude Code in a real project**
-3. **Invoke the skill** (`/autoresearch`, `/autoresearch:plan`, etc.)
-4. **Verify behavior matches your changes**
-5. **Try edge cases** — wrong metric? Scope matches 0 files? Guard always fails?
+1. **符号链接你的工作树**（见快速开始）
+2. **在真实项目中打开 Claude Code**
+3. **调用 skill**（`/autoresearch`、`/autoresearch:plan` 等）
+4. **验证行为是否符合你的更改**
+5. **尝试边缘案例** — 指标错误？范围匹配 0 个文件？守卫始终失败？
 
-### What to Check
+### 检查要点
 
-- Does Claude follow your updated instructions?
-- Does the output format match your specification?
-- Are error cases handled gracefully?
-- Does backward compatibility hold? (Existing commands still work)
-- Does the interactive setup ask the right questions?
+- Claude 是否遵循了你更新的指令？
+- 输出格式是否符合你的规范？
+- 错误情况是否得到优雅处理？
+- 是否保持了向后兼容性？（现有命令仍可正常工作）
+- 交互式设置是否提出了正确的问题？
 
-## Release Process
+## 发布流程
 
-Maintainers use `scripts/release.sh` to handle releases. See `scripts/release.md` for full documentation.
+维护者使用 `scripts/release.sh` 处理发布。完整文档见 `scripts/release.md`。
 
 ```bash
-# Patch release (bugfixes, docs updates)
+# 补丁发布（Bug 修复、文档更新）
 ./scripts/release.sh 1.7.1 --title "Fix scenario timeout"
 
-# Minor release (new features, new commands)
+# 次要版本发布（新功能、新命令）
 ./scripts/release.sh 1.7.0 --title "New Sub-Command Name"
 ```
 
-The script: creates release branch → bumps plugin.json + README badge → pauses for doc review → commits → creates PR → waits for merge confirmation → tags → creates GitHub release.
+该脚本：创建发布分支 → 升级 plugin.json + README badge → 暂停等待文档审查 → 提交 → 创建 PR → 等待合并确认 → 打 tag → 创建 GitHub release。
 
-**Contributors don't need to bump versions** — maintainers handle this during release.
+**贡献者无需升级版本号**——维护者在发布时处理。
 
-## Things to Know
+## 须知
 
-- **No build step.** Everything is Markdown. Edit → test → commit.
-- **SKILL.md is the entry point.** Claude Code reads this first. References are loaded on demand.
-- **References are lazy-loaded.** Only loaded when the relevant sub-command is invoked. Keeps context usage low.
-- **claude-plugin/commands/ directory is required.** Without it, sub-commands (`/autoresearch:plan`, etc.) won't register as slash commands.
-- **Plugin system.** Users can install via `/plugin install` — the `.claude-plugin/marketplace.json` at root points to `./claude-plugin` as the distribution source.
-- **The repo is MIT licensed.** Your contributions will be under the same license.
+- **无需构建步骤。** 一切都是 Markdown。编辑 → 测试 → 提交。
+- **SKILL.md 是入口点。** Claude Code 首先读取此文件。引用文件按需加载。
+- **引用文件是懒加载的。** 仅在调用相关子命令时才加载，保持较低的上下文用量。
+- **claude-plugin/commands/ 目录是必需的。** 没有它，子命令（`/autoresearch:plan` 等）将无法注册为斜杠命令。
+- **插件系统。** 用户可以通过 `/plugin install` 安装——根目录下的 `.claude-plugin/marketplace.json` 指向 `./claude-plugin` 作为分发来源。
+- **仓库遵循 MIT 许可证。** 你的贡献将使用相同的许可证。
 
-## Getting Help
+## 获取帮助
 
-- **Questions?** Open an [issue](https://github.com/uditgoenka/autoresearch/issues)
-- **Ideas?** Open an issue with `[Idea]` prefix
-- **Bug reports?** Open an issue with reproduction steps
-- **Discussion?** Tag [@uditgoenka](https://github.com/uditgoenka) in your PR
+- **有问题？** 提交 [issue](https://github.com/uditgoenka/autoresearch/issues)
+- **有想法？** 提交带 `[Idea]` 前缀的 issue
+- **报告 Bug？** 提交带复现步骤的 issue
+- **讨论？** 在你的 PR 中 @ [@uditgoenka](https://github.com/uditgoenka)
 
-Thanks for contributing!
+感谢你的贡献！

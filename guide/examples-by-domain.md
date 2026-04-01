@@ -1,14 +1,14 @@
-# Examples by Domain — Real-World Configurations
+# 按领域分类的示例 — 真实场景配置
 
-Copy-paste configurations organized by domain. Every example includes the command, config, and what Claude does. All verification commands are real — paste them into your project and adjust paths as needed.
+按领域组织的复制粘贴配置。每个示例包含命令、配置以及 Claude 的执行内容。所有验证命令都是真实可用的——将其粘贴到你的项目中并按需调整路径。
 
-[Software Engineering](#software-engineering-typescriptjavascript) · [Python & Django](#python--django) · [Go](#go) · [Rust](#rust) · [Sales & Lead Generation](#sales--lead-generation) · [SEO & Content Marketing](#seo--content-marketing) · [Marketing & Growth](#marketing--growth) · [Web Scraping & Data Collection](#web-scraping--data-collection) · [Research & Analysis](#research--analysis) · [DevOps & Infrastructure](#devops--infrastructure) · [Data Science & ML](#data-science--ml) · [Design & Accessibility](#design--accessibility) · [HR & People Operations](#hr--people-operations) · [Operations](#operations) · [Documentation & Knowledge Management](#documentation--knowledge-management) · [MCP Servers](#combining-with-mcp-servers) · [CI/CD Integration](#cicd-integration) · [Verification Scripts](#custom-verification-scripts)
+[软件工程](#软件工程-typescriptjavascript) · [Python & Django](#python--django) · [Go](#go) · [Rust](#rust) · [销售与潜在客户生成](#销售与潜在客户生成) · [SEO 与内容营销](#seo--内容营销) · [市场营销与增长](#市场营销与增长) · [网络爬虫与数据采集](#网络爬虫与数据采集) · [研究与分析](#研究与分析) · [DevOps 与基础设施](#devops--基础设施) · [数据科学与机器学习](#数据科学与机器学习) · [设计与无障碍性](#设计与无障碍性) · [人力资源与人员管理](#人力资源与人员管理) · [运营](#运营) · [文档与知识管理](#文档与知识管理) · [MCP 服务器](#与-mcp-服务器结合使用) · [CI/CD 集成](#cicd-集成) · [验证脚本](#自定义验证脚本)
 
 ---
 
-## Software Engineering (TypeScript/JavaScript)
+## 软件工程 (TypeScript/JavaScript)
 
-### Increase test coverage
+### 提高测试覆盖率
 
 ```
 /autoresearch
@@ -18,7 +18,7 @@ Metric: coverage % (higher is better)
 Verify: npm test -- --coverage | grep "All files"
 ```
 
-Bounded variant — run exactly 20 iterations then stop:
+有界变体——恰好运行 20 次迭代后停止：
 
 ```
 /autoresearch
@@ -29,9 +29,9 @@ Metric: coverage % (higher is better)
 Verify: npm test -- --coverage | grep "All files"
 ```
 
-Claude adds tests one-by-one. Each iteration: write test → run coverage → keep if % increased → discard if not → repeat.
+Claude 逐一添加测试。每次迭代：编写测试 → 运行覆盖率 → 如果 % 增加则保留 → 否则丢弃 → 重复。
 
-### Reduce bundle size
+### 减少包体积
 
 ```
 /autoresearch
@@ -42,9 +42,9 @@ Metric: bundle size in KB (lower is better)
 Verify: npm run build 2>&1 | grep "First Load JS"
 ```
 
-Claude tries: tree-shaking unused imports, lazy-loading routes, replacing heavy libraries, code-splitting — one change at a time. 15 iterations is usually enough to find the big wins.
+Claude 逐一尝试：去除未使用的导入、懒加载路由、替换重型库、代码分割。15 次迭代通常足以找到主要优化点。
 
-### Fix flaky tests
+### 修复不稳定测试
 
 ```
 /autoresearch
@@ -55,7 +55,7 @@ Metric: failure count across 5 runs (lower is better)
 Verify: for i in {1..5}; do npm test 2>&1; done | grep -c "FAIL"
 ```
 
-### API performance optimization
+### API 性能优化
 
 ```
 /autoresearch
@@ -66,7 +66,7 @@ Verify: npm run bench:api | grep "p95"
 Guard: npm test
 ```
 
-Quick 30-minute sprint variant:
+快速 30 分钟冲刺变体：
 
 ```
 /autoresearch
@@ -77,7 +77,7 @@ Metric: p95 response time in ms (lower is better)
 Verify: npm run bench:api | grep "p95"
 ```
 
-### Eliminate TypeScript `any` types
+### 消除 TypeScript `any` 类型
 
 ```
 /autoresearch
@@ -88,7 +88,7 @@ Metric: count of `any` occurrences (lower is better)
 Verify: grep -r ":\s*any" src/ --include="*.ts" | wc -l
 ```
 
-### Reduce lines of code (refactoring)
+### 减少代码行数（重构）
 
 ```
 /autoresearch
@@ -98,7 +98,7 @@ Metric: LOC count (lower is better)
 Verify: npm test && find src/services -name "*.ts" | xargs wc -l | tail -1
 ```
 
-### Lighthouse performance score
+### Lighthouse 性能分数
 
 ```
 /autoresearch
@@ -113,7 +113,7 @@ Guard: npx playwright test
 
 ## Python & Django
 
-### Increase pytest coverage
+### 提高 pytest 覆盖率
 
 ```
 /autoresearch
@@ -124,7 +124,7 @@ Metric: coverage % (higher is better)
 Verify: pytest --cov=app --cov-report=term-missing 2>&1 | grep "TOTAL" | awk '{print $4}'
 ```
 
-### Reduce Django N+1 queries
+### 减少 Django N+1 查询
 
 ```
 /autoresearch
@@ -136,7 +136,7 @@ Verify: python manage.py test --settings=settings.test 2>&1 | grep "queries" | a
 Guard: pytest
 ```
 
-### Fix mypy strict errors
+### 修复 mypy strict 错误
 
 ```
 /autoresearch:fix --target "mypy app/ --strict"
@@ -144,7 +144,7 @@ Guard: pytest
 Iterations: 25
 ```
 
-### FastAPI response time
+### FastAPI 响应时间
 
 ```
 /autoresearch
@@ -156,7 +156,7 @@ Verify: python scripts/bench_api.py | grep "p95"
 Guard: pytest
 ```
 
-### Flask security audit
+### Flask 安全审计
 
 ```
 /autoresearch:security
@@ -169,7 +169,7 @@ Iterations: 15
 
 ## Go
 
-### Increase test coverage
+### 提高测试覆盖率
 
 ```
 /autoresearch
@@ -180,7 +180,7 @@ Metric: coverage % (higher is better)
 Verify: go test ./... -coverprofile=cover.out && go tool cover -func=cover.out | grep "total:" | awk '{print $3}'
 ```
 
-### Reduce binary size
+### 减少二进制大小
 
 ```
 /autoresearch
@@ -192,7 +192,7 @@ Verify: go build -o /tmp/bench ./cmd/server && ls -la /tmp/bench | awk '{print $
 Guard: go test ./...
 ```
 
-### Fix go vet + staticcheck errors
+### 修复 go vet + staticcheck 错误
 
 ```
 /autoresearch:fix --target "go vet ./... && staticcheck ./..."
@@ -200,7 +200,7 @@ Guard: go test ./...
 Iterations: 15
 ```
 
-### Benchmark optimization
+### 基准测试优化
 
 ```
 /autoresearch
@@ -216,7 +216,7 @@ Guard: go test ./...
 
 ## Rust
 
-### Increase test coverage
+### 提高测试覆盖率
 
 ```
 /autoresearch
@@ -227,7 +227,7 @@ Metric: coverage % (higher is better)
 Verify: cargo tarpaulin --out Stdout 2>&1 | grep "coverage" | awk '{print $2}'
 ```
 
-### Reduce compile time
+### 减少编译时间
 
 ```
 /autoresearch
@@ -239,7 +239,7 @@ Verify: cargo build --timings 2>&1 | grep "Finished" | awk '{print $2}'
 Guard: cargo test
 ```
 
-### Fix clippy warnings
+### 修复 clippy 警告
 
 ```
 /autoresearch:fix --target "cargo clippy -- -D warnings"
@@ -247,7 +247,7 @@ Guard: cargo test
 Iterations: 20
 ```
 
-### Criterion benchmark optimization
+### Criterion 基准测试优化
 
 ```
 /autoresearch
@@ -261,9 +261,9 @@ Guard: cargo test
 
 ---
 
-## Sales & Lead Generation
+## 销售与潜在客户生成
 
-### Cold email optimization
+### 冷邮件优化
 
 ```
 /autoresearch
@@ -274,9 +274,9 @@ Metric: readability score + personalization token count (higher is better)
 Verify: node scripts/score-email-template.js
 ```
 
-Claude iterates on subject lines, opening hooks, CTAs, personalization variables — keeping changes that score higher.
+Claude 迭代主题行、开场钩子、CTA、个性化变量——保留得分更高的变更。
 
-### Sales deck refinement
+### 销售演示文稿优化
 
 ```
 /autoresearch
@@ -287,7 +287,7 @@ Metric: slide count (lower is better), constraint: key-points-checklist.md must 
 Verify: node scripts/check-deck-coverage.js && wc -l content/sales-deck/*.md
 ```
 
-### Objection handling docs
+### 异议处理文档
 
 ```
 /autoresearch
@@ -298,7 +298,7 @@ Metric: objections covered + avg word count per response (more covered + fewer w
 Verify: node scripts/score-objections.js
 ```
 
-### Lead magnet optimization
+### 潜在客户磁石优化
 
 ```
 /autoresearch
@@ -309,9 +309,9 @@ Metric: conversion checklist score (higher is better)
 Verify: node scripts/lead-magnet-score.js
 ```
 
-Claude iterates on headline, value proposition, form fields, social proof, urgency elements — one change per iteration.
+Claude 迭代标题、价值主张、表单字段、社会证明、紧迫性元素——每次迭代一项变更。
 
-### LinkedIn outreach sequences
+### LinkedIn 外联序列
 
 ```
 /autoresearch
@@ -322,7 +322,7 @@ Metric: sequence quality score (higher is better)
 Verify: node scripts/outreach-scorer.js --platform linkedin
 ```
 
-### Lead scoring model refinement
+### 潜在客户评分模型优化
 
 ```
 /autoresearch
@@ -334,16 +334,16 @@ Verify: python scripts/evaluate-lead-scoring.py | grep "false_positive_rate"
 Guard: python -m pytest tests/scoring/
 ```
 
-### Ship a sales proposal
+### 发布销售提案
 
 ```
 /autoresearch:ship --type sales
 Target: proposals/enterprise-q1.md
 ```
 
-Checklist: prospect name correct, pricing current, CTA clear, case studies current, branding consistent.
+检查清单：客户名称正确，定价最新，CTA 清晰，案例研究最新，品牌一致。
 
-### Generate sales scenarios
+### 生成销售场景
 
 ```
 /autoresearch:scenario --domain business --depth deep
@@ -353,9 +353,9 @@ Iterations: 30
 
 ---
 
-## SEO & Content Marketing
+## SEO 与内容营销
 
-### Blog SEO score optimization
+### 博客 SEO 分数优化
 
 ```
 /autoresearch
@@ -365,7 +365,7 @@ Metric: SEO score from audit tool (higher is better)
 Verify: node scripts/seo-score.js --file content/blog/target-post.md
 ```
 
-Claude tweaks headings, keyword density, meta descriptions, internal links — one change per iteration. Run unlimited overnight, or bounded:
+Claude 调整标题、关键词密度、meta 描述、内链——每次迭代一项变更。无限制地整夜运行，或有界运行：
 
 ```
 /autoresearch
@@ -376,7 +376,7 @@ Metric: SEO score from audit tool (higher is better)
 Verify: node scripts/seo-score.js --file content/blog/target-post.md
 ```
 
-### Content depth score
+### 内容深度分数
 
 ```
 /autoresearch
@@ -387,7 +387,7 @@ Metric: readability_score * 0.7 + keyword_density_score * 0.3 (higher is better)
 Verify: node scripts/content-score.js content/landing-pages/ai-automation.md
 ```
 
-### Meta descriptions batch
+### 批量 Meta 描述
 
 ```
 /autoresearch
@@ -398,7 +398,7 @@ Metric: posts meeting criteria (higher is better)
 Verify: node scripts/meta-description-audit.js
 ```
 
-### Ship blog content
+### 发布博客内容
 
 ```
 /autoresearch:ship
@@ -406,7 +406,7 @@ Target: content/blog/my-new-post.md
 Type: content
 ```
 
-### Content scenarios
+### 内容场景
 
 ```
 /autoresearch:scenario --domain product --format use-cases --depth deep
@@ -416,9 +416,9 @@ Iterations: 30
 
 ---
 
-## Marketing & Growth
+## 市场营销与增长
 
-### Email campaign click rate
+### 邮件活动点击率
 
 ```
 /autoresearch
@@ -429,7 +429,7 @@ Metric: avg readability + CTA score per email (higher is better)
 Verify: node scripts/score-email-sequence.js onboarding
 ```
 
-### Landing page conversion optimization
+### 落地页转化率优化
 
 ```
 /autoresearch
@@ -440,7 +440,7 @@ Metric: CRO checklist score (higher is better)
 Verify: node scripts/cro-score.js content/landing-pages/product-launch.md
 ```
 
-### Ad copy variants
+### 广告文案变体
 
 ```
 /autoresearch
@@ -451,7 +451,7 @@ Metric: variants meeting criteria (higher is better)
 Verify: node scripts/validate-ad-copy.js
 ```
 
-### Google Ads headlines
+### Google Ads 标题
 
 ```
 /autoresearch
@@ -462,7 +462,7 @@ Metric: headlines meeting char limit + power word + CTA criteria (higher is bett
 Verify: node scripts/google-ads-validator.js --type headlines
 ```
 
-### Ship email campaign
+### 发布邮件活动
 
 ```
 /autoresearch:ship
@@ -470,7 +470,7 @@ Target: content/emails/product-launch-campaign.md
 Type: content
 ```
 
-### Ship campaign assets
+### 发布活动素材
 
 ```
 /autoresearch:ship --type sales
@@ -479,9 +479,9 @@ Target: content/campaigns/q1-growth-push/
 
 ---
 
-## Web Scraping & Data Collection
+## 网络爬虫与数据采集
 
-### Improve scraper success rate
+### 提高爬虫成功率
 
 ```
 /autoresearch
@@ -493,9 +493,9 @@ Verify: python scripts/scraper-test.py --sample 100 | grep "success_rate"
 Guard: python -m pytest tests/scrapers/
 ```
 
-Claude iterates on retry logic, selector resilience, timeout handling, rate limiting — one improvement per iteration.
+Claude 逐一迭代：重试逻辑、选择器鲁棒性、超时处理、速率限制。
 
-### Reduce scraping time per page
+### 减少每页爬取时间
 
 ```
 /autoresearch
@@ -507,7 +507,7 @@ Verify: python scripts/scraper-bench.py | grep "avg_time"
 Guard: python -m pytest tests/scrapers/
 ```
 
-### Debug scraper failures
+### 调试爬虫失败
 
 ```
 /autoresearch:debug
@@ -516,7 +516,7 @@ Symptom: Scraper fails on paginated results after page 5 with 403 errors
 Iterations: 10
 ```
 
-### Scraping edge cases exploration
+### 爬虫边缘案例探索
 
 ```
 /autoresearch:scenario --domain software --focus edge-cases
@@ -524,9 +524,9 @@ Scenario: Web scraper encounters anti-bot measures, dynamic content, and rate li
 Iterations: 25
 ```
 
-Explores: CAPTCHAs, IP blocking, JavaScript rendering, infinite scroll, login walls, A/B test variants, geo-blocking, cookie consent popups.
+探索：验证码、IP 封锁、JavaScript 渲染、无限滚动、登录墙、A/B 测试变体、地理封锁、Cookie 同意弹窗。
 
-### Improve data extraction accuracy
+### 提高数据提取准确性
 
 ```
 /autoresearch
@@ -540,9 +540,9 @@ Guard: python -m pytest tests/extractors/
 
 ---
 
-## Research & Analysis
+## 研究与分析
 
-### Research paper readability
+### 研究论文可读性
 
 ```
 /autoresearch
@@ -553,16 +553,16 @@ Metric: Flesch readability score (higher is better)
 Verify: python scripts/readability.py papers/draft/ | grep "flesch_score"
 ```
 
-### Ship a research paper
+### 发布研究论文
 
 ```
 /autoresearch:ship --type research
 Target: papers/final/autonomous-iteration-patterns.pdf
 ```
 
-Checklist: abstract present, citations formatted, data sources linked, methodology complete, figures labeled, conclusion addresses hypothesis, acknowledgments included.
+检查清单：摘要存在，引用格式正确，数据来源已链接，方法论完整，图表已标注，结论回应假设，致谢已包含。
 
-### Literature review structure (PRISMA)
+### 文献综述结构（PRISMA）
 
 ```
 /autoresearch
@@ -573,7 +573,7 @@ Metric: PRISMA checklist compliance % (higher is better)
 Verify: python scripts/prisma-check.py | grep "compliance"
 ```
 
-### Data analysis report quality
+### 数据分析报告质量
 
 ```
 /autoresearch
@@ -584,7 +584,7 @@ Metric: report completeness score (higher is better)
 Verify: python scripts/report-audit.py | grep "completeness"
 ```
 
-### Research scenario exploration
+### 研究场景探索
 
 ```
 /autoresearch:scenario --domain product --format use-cases --depth deep
@@ -594,9 +594,9 @@ Iterations: 30
 
 ---
 
-## DevOps & Infrastructure
+## DevOps 与基础设施
 
-### Reduce Docker image size
+### 减少 Docker 镜像大小
 
 ```
 /autoresearch
@@ -607,7 +607,7 @@ Metric: image size in MB (lower is better)
 Verify: docker build -t bench . 2>&1 && docker images bench --format "{{.Size}}"
 ```
 
-### Optimize Docker build time
+### 优化 Docker 构建时间
 
 ```
 /autoresearch
@@ -617,9 +617,9 @@ Verify: docker build --no-cache . 2>&1 | tail -1 | grep -oP '[\d.]+'
 Iterations: 10
 ```
 
-Claude targets one optimization per iteration: layer ordering, multi-stage builds, .dockerignore rules, apt-get cleanup, build argument caching.
+Claude 每次迭代针对一项优化：层顺序、多阶段构建、.dockerignore 规则、apt-get 清理、构建参数缓存。
 
-### Kubernetes deployment optimization
+### Kubernetes 部署优化
 
 ```
 /autoresearch
@@ -630,9 +630,9 @@ Guard: kubectl get pods | grep -c 'Running'
 Iterations: 10
 ```
 
-Changes spanning `deployment.yaml` + `service.yaml` + `configmap.yaml` are ONE atomic change when they serve the same purpose (e.g., "add resource limits" touches deployment + configmap).
+跨越 `deployment.yaml` + `service.yaml` + `configmap.yaml` 的变更，当它们服务于同一目的时（例如"添加资源限制"触及 deployment + configmap），视为一个原子变更。
 
-### Optimize CI/CD pipeline duration
+### 优化 CI/CD 流水线时长
 
 ```
 /autoresearch
@@ -643,36 +643,36 @@ Guard: docker compose up -d && sleep 5 && curl -sf http://localhost:3000/health
 Iterations: 15
 ```
 
-Multi-file changes are common in DevOps. The rule: **same intent = one change**, even across files.
+DevOps 中多文件变更很常见。规则：**相同意图 = 一次变更**，即使跨文件也如此。
 
-**Example iterations:**
+**示例迭代：**
 ```bash
-# Iteration 1: Enable Docker layer caching (Dockerfile + CI workflow — ONE intent)
-# Files: Dockerfile, .github/workflows/ci.yml
+# 迭代 1：启用 Docker 层缓存（Dockerfile + CI workflow — 同一意图）
+# 文件：Dockerfile, .github/workflows/ci.yml
 git add Dockerfile .github/workflows/ci.yml
 git commit -m "experiment(ci): enable Docker layer caching in build step"
-# Verify: pipeline time dropped from 12min → 9min ✓ KEEP
+# 验证：流水线时间从 12min 降至 9min ✓ 保留
 
-# Iteration 2: Parallelize test matrix (CI workflow only)
-# Files: .github/workflows/ci.yml
+# 迭代 2：并行化测试矩阵（仅 CI workflow）
+# 文件：.github/workflows/ci.yml
 git add .github/workflows/ci.yml
 git commit -m "experiment(ci): split tests into 3 parallel matrix jobs"
-# Verify: 9min → 6min ✓ KEEP
+# 验证：9min → 6min ✓ 保留
 
-# Iteration 3: Switch to slim base image (Dockerfile + compose — ONE intent)
-# Files: Dockerfile, docker-compose.yml
+# 迭代 3：切换到精简基础镜像（Dockerfile + compose — 同一意图）
+# 文件：Dockerfile, docker-compose.yml
 git add Dockerfile docker-compose.yml
 git commit -m "experiment(ci): switch node:20 to node:20-slim base image"
-# Verify: 6min → 5.2min ✓ KEEP
+# 验证：6min → 5.2min ✓ 保留
 ```
 
-| One Change (OK) | Two Changes (Split Into Separate Iterations) |
+| 一次变更（可以） | 两次变更（拆分为独立迭代） |
 |-----------------|---------------------------------------------|
-| Change port in Dockerfile + compose + nginx | Change port AND add new service |
-| Update Node version in Dockerfile + CI + package.json | Update Node AND switch package manager |
-| Add caching in CI workflow + Dockerfile | Add caching AND parallelize tests |
+| 在 Dockerfile + compose + nginx 中修改端口 | 修改端口并添加新服务 |
+| 在 Dockerfile + CI + package.json 中更新 Node 版本 | 更新 Node 并切换包管理器 |
+| 在 CI workflow + Dockerfile 中添加缓存 | 添加缓存并并行化测试 |
 
-### CI/CD pipeline speed
+### CI/CD 流水线速度
 
 ```
 /autoresearch
@@ -683,7 +683,7 @@ Metric: pipeline duration in seconds (lower is better)
 Verify: node scripts/estimate-ci-time.js
 ```
 
-### Fix CI/CD failures
+### 修复 CI/CD 失败
 
 ```
 /autoresearch:fix
@@ -691,7 +691,7 @@ Target: gh run view --log-failed
 Scope: .github/workflows/*.yml
 ```
 
-### Terraform/IaC security compliance
+### Terraform/IaC 安全合规
 
 ```
 /autoresearch
@@ -702,7 +702,7 @@ Metric: tfsec violations (lower is better)
 Verify: tfsec . --format json | jq '.results | length'
 ```
 
-### Infrastructure security audit
+### 基础设施安全审计
 
 ```
 /autoresearch:security
@@ -711,34 +711,34 @@ Focus: exposed secrets, container privileges, network policies
 Iterations: 15
 ```
 
-### Ship a deployment
+### 发布部署
 
 ```
 /autoresearch:ship --type deployment --monitor 10
 ```
 
-Runs readiness checklist, deploys, then monitors for 10 minutes. Triggers auto-rollback on error spike.
+运行就绪检查清单，部署，然后监控 10 分钟。在错误峰值时触发自动回滚。
 
-### CLI invocation for DevOps pipelines
+### DevOps 流水线的 CLI 调用
 
-Invoke autoresearch from the command line for DevOps workflows:
+从命令行调用 autoresearch 用于 DevOps 工作流：
 
 ```bash
-# Interactive mode — Claude guides the optimization
+# 交互模式——Claude 引导优化
 claude "/autoresearch
 Goal: Reduce CI/CD pipeline from 12min to 5min
 Scope: .github/workflows/*.yml, Dockerfile, docker-compose.yml
 Verify: gh run list --limit 1 --json durationMs --jq '.[0].durationMs / 60000'
 Iterations: 15"
 
-# Non-interactive (CI/CD mode) — runs headless
+# 非交互（CI/CD 模式）——无头运行
 claude --print "/autoresearch
 Goal: Reduce Docker build time
 Scope: Dockerfile
 Verify: docker build . 2>&1 | grep -oP 'total [\d.]+s' | grep -oP '[\d.]+'
 Iterations: 10"
 
-# With guard to prevent breaking deployments
+# 带 guard 防止破坏部署
 claude "/autoresearch
 Goal: Optimize Kubernetes resource usage
 Scope: k8s/*.yaml
@@ -747,17 +747,17 @@ Guard: kubectl rollout status deployment/app -n prod --timeout=60s
 Iterations: 10"
 ```
 
-### Error handling for DevOps experiments
+### DevOps 实验的错误处理
 
-DevOps changes can fail in ways code changes don't — broken deploys, unreachable services, resource exhaustion:
+DevOps 变更可能以代码变更不会有的方式失败——破坏部署、无法访问的服务、资源耗尽：
 
 ```bash
-# Verify with timeout (prevent hanging on stuck deployments)
+# 带超时的验证（防止停滞部署挂起）
 timeout 120 kubectl rollout status deployment/app --timeout=90s 2>&1 \
   | grep -oP '\d+(?=s)' || echo "999"
-# → Returns 999 on timeout, triggering discard
+# → 超时时返回 999，触发丢弃
 
-# Health check with retry (services may take time to start)
+# 带重试的健康检查（服务可能需要时间启动）
 verify_with_retry() {
   for i in 1 2 3; do
     if curl -sf http://localhost:3000/health > /dev/null 2>&1; then
@@ -765,75 +765,75 @@ verify_with_retry() {
     fi
     sleep 5
   done
-  return 1  # Failed after 3 retries
+  return 1  # 3 次重试后失败
 }
 
-# Guard: ensure deployment didn't break production
+# Guard：确保部署没有破坏生产
 guard_production() {
-  # Check pod status
+  # 检查 pod 状态
   kubectl get pods -n prod | grep -v Running | grep -v Completed | grep -c . && return 1
-  # Check endpoint health
+  # 检查端点健康
   curl -sf "https://api.example.com/health" > /dev/null || return 1
   return 0
 }
 ```
 
-**Common DevOps failure patterns and recovery:**
+**常见 DevOps 失败模式及恢复：**
 
-| Failure | Detection | Recovery |
+| 失败 | 检测 | 恢复 |
 |---------|-----------|----------|
-| Deploy timeout | `kubectl rollout status` exits non-zero | `safe_revert()` restores previous YAML |
-| OOM killed | Pod status = OOMKilled | Revert resource change, try smaller increment |
-| Health check fails | `curl -f` returns non-zero | Rollback deploy: `kubectl rollout undo` |
-| Build cache miss | Build time spikes | Revert Dockerfile change, try different layer strategy |
-| Port conflict | Container fails to start | Revert port change in compose + app config |
+| 部署超时 | `kubectl rollout status` 非零退出 | `safe_revert()` 恢复之前的 YAML |
+| OOM 被杀 | Pod 状态 = OOMKilled | 回滚资源变更，尝试更小的增量 |
+| 健康检查失败 | `curl -f` 返回非零 | 回滚部署：`kubectl rollout undo` |
+| 构建缓存未命中 | 构建时间激增 | 回滚 Dockerfile 变更，尝试不同的层策略 |
+| 端口冲突 | 容器启动失败 | 回滚 compose + 应用配置中的端口变更 |
 
-### Defining metrics for complex pipeline changes
+### 定义复杂流水线变更的指标
 
-DevOps metrics often require composite measurement:
+DevOps 指标通常需要复合测量：
 
 ```bash
-# Pipeline duration (minutes)
+# 流水线时长（分钟）
 gh run list --limit 1 --json durationMs --jq '.[0].durationMs / 60000'
 
-# Docker image size (MB)
+# Docker 镜像大小（MB）
 docker images myapp:latest --format '{{.Size}}' | grep -oP '[\d.]+'
 
-# Deployment rollout time (seconds)
+# 部署滚动时间（秒）
 kubectl rollout status deployment/app 2>&1 | grep -oP '\d+(?= seconds)'
 
-# Resource utilization (average CPU across all pods)
+# 资源利用率（所有 pod 的平均 CPU）
 kubectl top pods --no-headers | awk '{sum+=$3} END {print sum/NR}'
 
-# Cost estimation (compute-hours)
+# 成本估算（计算小时）
 kubectl get pods -o json | jq '[.items[].spec.containers[].resources.requests.cpu // "100m"] | map(rtrimstr("m") | tonumber) | add / 1000'
 ```
 
-### Rollback in production environments
+### 生产环境回滚
 
 ```bash
-# Autoresearch automatically handles rollback via safe_revert():
-# 1. Code change is committed BEFORE verification (Phase 4)
-# 2. If verification fails, git revert restores previous state (Phase 6)
-# 3. For Kubernetes, add explicit rollback as part of safe_revert:
+# Autoresearch 通过 safe_revert() 自动处理回滚：
+# 1. 代码变更在验证前提交（阶段 4）
+# 2. 如果验证失败，git revert 恢复之前的状态（阶段 6）
+# 3. 对于 Kubernetes，在 safe_revert 中添加显式回滚：
 
-# In your Guard command, combine code check + deploy check:
+# 在你的 Guard 命令中，组合代码检查 + 部署检查：
 Guard: kubectl rollout status deployment/app --timeout=60s && curl -sf http://api.example.com/health
 
-# If guard fails:
-# 1. safe_revert() reverts the git commit (YAML files restored)
-# 2. kubectl apply -f k8s/ re-applies the reverted config
-# 3. kubectl rollout status confirms rollback succeeded
+# 如果 guard 失败：
+# 1. safe_revert() 回滚 git 提交（YAML 文件恢复）
+# 2. kubectl apply -f k8s/ 重新应用已回滚的配置
+# 3. kubectl rollout status 确认回滚成功
 
-# For critical production systems, add a pre-deploy snapshot:
+# 对于关键生产系统，添加部署前快照：
 # Verify: kubectl apply -f k8s/ && kubectl rollout status deployment/app && curl -sf http://api.example.com/health | jq '.responseTime'
 ```
 
 ---
 
-## Data Science & ML
+## 数据科学与机器学习
 
-### Python ML training loss
+### Python 机器学习训练损失
 
 ```
 /autoresearch
@@ -843,7 +843,7 @@ Metric: val_bpb (lower is better)
 Verify: uv run train.py --epochs 1 2>&1 | grep "val_bpb" | tail -1 | awk '{print $NF}'
 ```
 
-### Optimize ML model accuracy
+### 优化机器学习模型准确率
 
 ```
 /autoresearch
@@ -856,27 +856,27 @@ Min-Delta: 0.5
 Iterations: 25
 ```
 
-The agent targets one hyperparameter or architectural change per iteration: learning rate, batch size, layer count, dropout rate, optimizer, augmentation strategy. Each experiment is committed before verification, enabling git-based rollback if accuracy drops.
+代理每次迭代针对一个超参数或架构变更：学习率、批大小、层数、Dropout 率、优化器、数据增强策略。每次实验在验证前提交，使得准确率下降时可以基于 git 回滚。
 
-**Example iterations:**
+**示例迭代：**
 ```bash
-# Iteration 1: Increase learning rate
+# 迭代 1：提高学习率
 # model.py: lr = 0.001 → lr = 0.01
 git commit -m "experiment(model): increase learning rate from 0.001 to 0.01"
-# Verify: accuracy = 87.2% (+2.2%) → KEEP
+# 验证：accuracy = 87.2% (+2.2%) → 保留
 
-# Iteration 2: Add data augmentation
-# data/augmentation.py: add random flip + rotation
+# 迭代 2：添加数据增强
+# data/augmentation.py: 添加随机翻转 + 旋转
 git commit -m "experiment(data): add random flip and rotation augmentation"
-# Verify: accuracy = 89.1% (+1.9%) → KEEP
+# 验证：accuracy = 89.1% (+1.9%) → 保留
 
-# Iteration 3: Try larger batch size
+# 迭代 3：尝试更大的批大小
 # config.yaml: batch_size = 32 → 128
 git commit -m "experiment(config): increase batch size from 32 to 128"
-# Verify: accuracy = 88.5% (-0.6%) → DISCARD (reverted)
+# 验证：accuracy = 88.5% (-0.6%) → 丢弃（已回滚）
 ```
 
-### SQL query optimization
+### SQL 查询优化
 
 ```
 /autoresearch
@@ -887,7 +887,7 @@ Metric: total execution time in ms (lower is better)
 Verify: psql -f scripts/bench-queries.sql | grep "total_ms"
 ```
 
-### Data pipeline quality
+### 数据管道质量
 
 ```
 /autoresearch
@@ -900,9 +900,9 @@ Verify: python scripts/run_validations.py | grep "pass_rate"
 
 ---
 
-## Design & Accessibility
+## 设计与无障碍性
 
-### WCAG 2.1 AA compliance
+### WCAG 2.1 AA 合规性
 
 ```
 /autoresearch
@@ -913,7 +913,7 @@ Metric: axe violation count (lower is better)
 Verify: npx playwright test a11y.spec.ts | grep "violations"
 ```
 
-### Color contrast and design tokens
+### 颜色对比度和设计令牌
 
 ```
 /autoresearch
@@ -924,7 +924,7 @@ Metric: hardcoded values count (lower is better)
 Verify: grep -rE "#[0-9a-fA-F]{3,6}|px\b" src/ --include="*.tsx" --include="*.css" | wc -l
 ```
 
-### Ship design assets
+### 发布设计素材
 
 ```
 /autoresearch:ship
@@ -934,9 +934,9 @@ Type: content
 
 ---
 
-## HR & People Operations
+## 人力资源与人员管理
 
-### Job description clarity
+### 职位描述清晰度
 
 ```
 /autoresearch
@@ -947,7 +947,7 @@ Metric: inclusivity score from textio-style checker (higher is better)
 Verify: node scripts/jd-inclusivity-score.js
 ```
 
-### Onboarding docs readability
+### 入职文档可读性
 
 ```
 /autoresearch
@@ -958,7 +958,7 @@ Metric: Flesch-Kincaid grade level (lower is better)
 Verify: node scripts/readability.js content/policies/
 ```
 
-### Hiring scenarios
+### 招聘场景
 
 ```
 /autoresearch:scenario --domain business --depth deep
@@ -966,7 +966,7 @@ Scenario: Candidate moves through interview process from application to offer
 Iterations: 30
 ```
 
-### Interview question bank
+### 面试题库
 
 ```
 /autoresearch
@@ -979,9 +979,9 @@ Verify: node scripts/interview-quality.js
 
 ---
 
-## Operations
+## 运营
 
-### Runbook accuracy and brevity
+### 运维手册准确性与简洁性
 
 ```
 /autoresearch
@@ -992,7 +992,7 @@ Metric: avg steps per runbook (lower is better), constraint: all checklist items
 Verify: node scripts/runbook-audit.js
 ```
 
-### SLA compliance documentation
+### SLA 合规文档
 
 ```
 /autoresearch
@@ -1003,7 +1003,7 @@ Metric: template compliance % + avg words per step (higher compliance + lower wo
 Verify: node scripts/sop-score.js
 ```
 
-### Incident response playbooks
+### 事故响应手册
 
 ```
 /autoresearch
@@ -1016,43 +1016,43 @@ Verify: node scripts/playbook-completeness.js
 
 ---
 
-## Documentation & Knowledge Management
+## 文档与知识管理
 
-### Generate docs for an unknown codebase
+### 为未知代码库生成文档
 
 ```
 /autoresearch:learn --mode init --depth deep
 Scope: src/**
 ```
 
-Claude scouts the codebase, detects project type (web app, library, CLI, API), generates all relevant docs (architecture, code standards, overview, summary), validates references, and iteratively fixes any hallucinated code refs. Creates deployment-guide.md only if Dockerfile/CI config detected.
+Claude 探索代码库，检测项目类型（Web 应用、库、CLI、API），生成所有相关文档（架构、代码标准、概述、摘要），验证引用，并迭代修复任何幻觉的代码引用。仅在检测到 Dockerfile/CI 配置时才创建 deployment-guide.md。
 
-### Update docs after a major refactor
+### 重大重构后更新文档
 
 ```
 /autoresearch:learn --mode update
 Iterations: 3
 ```
 
-Uses git-diff scoping to prioritize changed areas. Reads existing docs in parallel, updates all `docs/*.md` dynamically (no hardcoded list — catches custom docs too). Validation-fix loop ensures updated refs are valid.
+使用 git-diff 范围确定优先变更区域。并行读取现有文档，动态更新所有 `docs/*.md`（无硬编码列表——也能捕获自定义文档）。验证修复循环确保更新后的引用有效。
 
-### Check documentation health
+### 检查文档健康状况
 
 ```
 /autoresearch:learn --mode check
 ```
 
-Read-only diagnostic: staleness gap (days between last code commit vs last docs commit), validation warnings, file inventory with LOC, coverage assessment. No files modified.
+只读诊断：过时间隙（最后代码提交与最后文档提交之间的天数差）、验证警告、包含代码行数的文件清单、覆盖率评估。不修改任何文件。
 
 ---
 
-## Combining with MCP Servers
+## 与 MCP 服务器结合使用
 
-Claude Code supports MCP (Model Context Protocol) servers. When combined with autoresearch, this enables real-time data-driven iteration loops.
+Claude Code 支持 MCP（模型上下文协议）服务器。与 autoresearch 结合使用时，可以实现实时数据驱动的迭代循环。
 
-### Database-aware query optimization
+### 数据库感知的查询优化
 
-Use a PostgreSQL MCP server to iterate on real query performance — no mock data:
+使用 PostgreSQL MCP 服务器对真实查询性能进行迭代——无需模拟数据：
 
 ```
 /autoresearch
@@ -1062,11 +1062,11 @@ Metric: avg query time in ms (lower is better)
 Verify: Use MCP postgres tool to run EXPLAIN ANALYZE on each query, sum total costs
 ```
 
-Claude modifies queries, runs EXPLAIN ANALYZE via MCP on the live database, keeps improvements. Each iteration tests on real data, not synthetic benchmarks.
+Claude 修改查询，通过 MCP 在实时数据库上运行 EXPLAIN ANALYZE，保留改进。每次迭代在真实数据上测试，而非合成基准。
 
-### Analytics-driven content optimization
+### 分析驱动的内容优化
 
-Use a Google Analytics or Plausible MCP server:
+使用 Google Analytics 或 Plausible MCP 服务器：
 
 ```
 /autoresearch
@@ -1076,9 +1076,9 @@ Metric: avg time on page for modified posts (higher is better)
 Verify: Use MCP analytics tool to fetch page metrics, compare against baseline
 ```
 
-### CRM-driven email template refinement
+### CRM 驱动的邮件模板优化
 
-Use a HubSpot or Salesforce MCP server:
+使用 HubSpot 或 Salesforce MCP 服务器：
 
 ```
 /autoresearch
@@ -1088,25 +1088,25 @@ Metric: avg open rate from CRM data (higher is better)
 Verify: Use MCP CRM tool to pull latest campaign metrics for template variants
 ```
 
-### Recommended MCP servers by use case
+### 按用例推荐的 MCP 服务器
 
-| MCP Server | Use Case | Metric Source |
+| MCP 服务器 | 用例 | 指标来源 |
 |---|---|---|
-| **PostgreSQL** | Query optimization, data validation | Query execution time, row counts |
-| **GitHub** | Issue triage, PR quality, CI status | Issue counts, check pass rates |
-| **Puppeteer/Playwright** | Visual regression, performance | Lighthouse scores, screenshot diffs |
-| **Sentry** | Error reduction | Error count, crash-free rate |
-| **Cloudflare** | Edge performance | Cache hit rate, TTFB |
-| **Stripe** | Payment flow optimization | Checkout completion rates |
-| **Slack** | Notification quality, alert tuning | Message delivery, response times |
+| **PostgreSQL** | 查询优化、数据验证 | 查询执行时间、行数 |
+| **GitHub** | 问题分类、PR 质量、CI 状态 | 问题计数、检查通过率 |
+| **Puppeteer/Playwright** | 视觉回归测试、性能 | Lighthouse 分数、截图差异 |
+| **Sentry** | 错误减少 | 错误数量、无崩溃率 |
+| **Cloudflare** | 边缘性能 | 缓存命中率、TTFB |
+| **Stripe** | 支付流程优化 | 结账完成率 |
+| **Slack** | 通知质量、告警调优 | 消息投递、响应时间 |
 
 ---
 
-## CI/CD Integration
+## CI/CD 集成
 
-Run autoresearch autonomously in GitHub Actions pipelines.
+在 GitHub Actions 流水线中自主运行 autoresearch。
 
-### Security audit on pull requests
+### PR 上的安全审计
 
 ```yaml
 # .github/workflows/security-audit.yml
@@ -1115,7 +1115,7 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    - cron: '0 2 * * 1'  # Weekly Monday 2am
+    - cron: '0 2 * * 1'  # 每周一凌晨 2 点
 
 jobs:
   security-audit:
@@ -1136,7 +1136,7 @@ jobs:
           path: security/
 ```
 
-### Coverage enforcement on main
+### 主分支上的覆盖率门控
 
 ```yaml
 # .github/workflows/coverage-gate.yml
@@ -1158,14 +1158,14 @@ jobs:
         run: claude -p "/autoresearch --iterations 10 --goal 'Keep coverage above 85%' --verify 'npm test -- --coverage | grep All files' --fail-below 85"
 ```
 
-### Nightly improvement loop
+### 夜间改进循环
 
 ```yaml
 # .github/workflows/nightly-optimize.yml
 name: Nightly Optimization
 on:
   schedule:
-    - cron: '0 3 * * *'  # 3am daily
+    - cron: '0 3 * * *'  # 每天凌晨 3 点
 
 jobs:
   optimize:
@@ -1187,27 +1187,27 @@ jobs:
 
 ---
 
-## Custom Verification Scripts
+## 自定义验证脚本
 
-The loop works best when verification is fast and mechanical. Scripts must output a parseable number and exit cleanly.
+当验证需要快速且机械化时，循环效果最佳。脚本必须输出可解析的数字并干净地退出。
 
-### JavaScript template
+### JavaScript 模板
 
 ```javascript
-// scripts/score-example.js — Template for custom scoring
+// scripts/score-example.js — 自定义评分模板
 const fs = require('fs');
 const file = process.argv[2];
 const content = fs.readFileSync(file, 'utf-8');
 
-// Your scoring logic here
+// 你的评分逻辑
 const score = content.split('\n').filter(l => l.startsWith('- ')).length;
 
-// Output MUST be a single number on its own line for easy parsing
+// 输出必须是单行上的单个数字，便于解析
 console.log(`SCORE: ${score}`);
 process.exit(score > 0 ? 0 : 1);
 ```
 
-### Python template
+### Python 模板
 
 ```python
 #!/usr/bin/env python3
@@ -1228,16 +1228,16 @@ else:
     sys.exit(1)
 ```
 
-Use it:
+使用方法：
 
 ```
 /autoresearch
 Verify: python scripts/verify-coverage.py | grep "coverage"
 ```
 
-### LLM-based content quality scorer
+### 基于 LLM 的内容质量评分器
 
-Use a fast, cheap model (Haiku) to score content:
+使用快速、低成本的模型（Haiku）对内容进行评分：
 
 ```javascript
 // scripts/content-quality-scorer.js
@@ -1271,33 +1271,33 @@ Metric: quality score from Haiku (higher is better)
 Verify: node scripts/content-quality-scorer.js content/blog/latest.md
 ```
 
-### Rules for good verification scripts
+### 好的验证脚本规则
 
-| Rule | Why |
+| 规则 | 原因 |
 |------|-----|
-| Runs in under 10 seconds | Fast = more iterations = more experiments |
-| Outputs a single parseable number | Claude needs to extract the metric mechanically |
-| Exit code 0 = success, non-zero = crash | Clean pass/fail signal |
-| No human judgment required | Agent must decide autonomously |
-| Deterministic (same input = same output) | Non-deterministic metrics break the feedback loop |
+| 在 10 秒内运行完成 | 快速 = 更多迭代 = 更多实验 |
+| 输出单个可解析数字 | Claude 需要机械地提取指标 |
+| 退出码 0 = 成功，非零 = 崩溃 | 清晰的通过/失败信号 |
+| 无需人工判断 | 代理必须能够自主决策 |
+| 确定性（相同输入 = 相同输出） | 非确定性指标会破坏反馈循环 |
 
 ---
 
-## Domain Adaptation Reference
+## 领域适配参考
 
-| Domain | Metric | Scope | Verify Command | Guard |
+| 领域 | 指标 | 范围 | 验证命令 | Guard |
 |--------|--------|-------|----------------|-------|
-| Node.js/TS backend | Coverage % | `src/**/*.ts` | `npm test -- --coverage` | — |
-| Python backend | pytest coverage % | `app/**/*.py` | `pytest --cov=app` | `mypy app/` |
-| Go backend | Test coverage % | `**/*.go` | `go test ./... -cover` | `go vet ./...` |
-| Rust backend | Test coverage % | `src/**/*.rs` | `cargo tarpaulin` | `cargo clippy` |
-| Frontend UI | Lighthouse score | `src/components/**` | `npx lighthouse` | `npm test` |
-| ML training | val_bpb / loss | `train.py` | `uv run train.py` | — |
-| Blog/content | Readability score | `content/*.md` | Custom script | — |
-| Performance | Benchmark time (ms) | Target files | `npm run bench` | `npm test` |
-| Web scraping | Success rate % | `scrapers/**/*.py` | Custom test script | `pytest tests/scrapers/` |
-| Security | OWASP + STRIDE | API/auth/middleware | `/autoresearch:security` | — |
+| Node.js/TS 后端 | 覆盖率 % | `src/**/*.ts` | `npm test -- --coverage` | — |
+| Python 后端 | pytest 覆盖率 % | `app/**/*.py` | `pytest --cov=app` | `mypy app/` |
+| Go 后端 | 测试覆盖率 % | `**/*.go` | `go test ./... -cover` | `go vet ./...` |
+| Rust 后端 | 测试覆盖率 % | `src/**/*.rs` | `cargo tarpaulin` | `cargo clippy` |
+| 前端 UI | Lighthouse 分数 | `src/components/**` | `npx lighthouse` | `npm test` |
+| 机器学习训练 | val_bpb / loss | `train.py` | `uv run train.py` | — |
+| 博客/内容 | 可读性分数 | `content/*.md` | 自定义脚本 | — |
+| 性能 | 基准时间（ms） | 目标文件 | `npm run bench` | `npm test` |
+| 网络爬虫 | 成功率 % | `scrapers/**/*.py` | 自定义测试脚本 | `pytest tests/scrapers/` |
+| 安全 | OWASP + STRIDE | API/认证/中间件 | `/autoresearch:security` | — |
 
 ---
 
-*Related: [chains-and-combinations.md](./chains-and-combinations.md) · [getting-started.md](./getting-started.md) · [autoresearch.md](./autoresearch.md)*
+*相关：[chains-and-combinations.md](./chains-and-combinations.md) · [getting-started.md](./getting-started.md) · [autoresearch.md](./autoresearch.md)*

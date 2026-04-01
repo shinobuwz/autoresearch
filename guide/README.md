@@ -1,8 +1,8 @@
 <div align="center">
 
-# Autoresearch Guides
+# Autoresearch 使用指南
 
-**By [Udit Goenka](https://udit.co)**
+**作者：[Udit Goenka](https://udit.co)**
 
 [![Version](https://img.shields.io/badge/version-1.9.0-blue.svg)](https://github.com/uditgoenka/autoresearch/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -11,11 +11,11 @@
 
 ---
 
-Everything you need to master autonomous iteration — from first run to advanced multi-command chains. Each guide is self-contained with examples, flags, chains, and tips.
+掌握自主迭代所需的一切——从首次运行到高级多命令链。每篇指南均独立成册，包含示例、参数、命令链和使用技巧。
 
 ---
 
-## Quick Start
+## 快速开始
 
 ```bash
 /plugin marketplace add uditgoenka/autoresearch
@@ -25,59 +25,59 @@ Everything you need to master autonomous iteration — from first run to advance
 
 ---
 
-## Guide Index
+## 指南目录
 
-| Guide | Description |
+| 指南 | 说明 |
 |-------|-------------|
-| [Getting Started](getting-started.md) | Installation, first run, core concepts, 7 principles |
-| [/autoresearch](autoresearch.md) | The core autonomous loop — modify, verify, keep/discard, repeat |
-| [/autoresearch:plan](autoresearch-plan.md) | Interactive wizard — Goal → Scope, Metric, Direction, Verify |
-| [/autoresearch:debug](autoresearch-debug.md) | Autonomous bug-hunting with scientific method |
-| [/autoresearch:fix](autoresearch-fix.md) | Autonomous error crusher — tests, types, lint, build |
-| [/autoresearch:security](autoresearch-security.md) | STRIDE + OWASP + red-team security audit |
-| [/autoresearch:ship](autoresearch-ship.md) | Universal shipping workflow — 9 ship types |
-| [/autoresearch:scenario](autoresearch-scenario.md) | Scenario explorer — 12 dimensions, 5 domains |
-| [/autoresearch:predict](autoresearch-predict.md) | Multi-persona swarm prediction — expert debate before action |
-| [/autoresearch:learn](autoresearch-learn.md) | Autonomous documentation engine — scout, learn, generate, validate, fix |
-| [/autoresearch:reason](autoresearch-reason.md) | Adversarial refinement — blind judge convergence for subjective decisions |
-| [Chains & Combinations](chains-and-combinations.md) | Multi-command pipelines and chain patterns |
-| [Examples by Domain](examples-by-domain.md) | Real-world examples: software, sales, marketing, DevOps, ML, HR |
-| [Advanced Patterns](advanced-patterns.md) | Guards, MCP servers, CI/CD, custom scripts, FAQ |
-| **[Scenario Guides](scenario/)** | **11 real-world scenario walkthroughs — chat, SaaS, CI/CD, healthcare, finance, IoT, and more** |
+| [快速入门](getting-started.md) | 安装、首次运行、核心概念、7 大原则 |
+| [/autoresearch](autoresearch.md) | 核心自主循环——修改、验证、保留/丢弃、重复 |
+| [/autoresearch:plan](autoresearch-plan.md) | 交互式向导——目标 → 范围、指标、方向、验证 |
+| [/autoresearch:debug](autoresearch-debug.md) | 使用科学方法进行自主 Bug 排查 |
+| [/autoresearch:fix](autoresearch-fix.md) | 自主错误修复——测试、类型、Lint、构建 |
+| [/autoresearch:security](autoresearch-security.md) | STRIDE + OWASP + 红队安全审计 |
+| [/autoresearch:ship](autoresearch-ship.md) | 通用发布工作流——9 种发布类型 |
+| [/autoresearch:scenario](autoresearch-scenario.md) | 场景探索——12 个维度、5 个领域 |
+| [/autoresearch:predict](autoresearch-predict.md) | 多角色群体预测——行动前专家辩论 |
+| [/autoresearch:learn](autoresearch-learn.md) | 自主文档引擎——扫描、学习、生成、验证、修复 |
+| [/autoresearch:reason](autoresearch-reason.md) | 对抗性精炼——盲评法裁判收敛，适用于主观决策 |
+| [命令链与组合](chains-and-combinations.md) | 多命令流水线与链式模式 |
+| [按领域分类的示例](examples-by-domain.md) | 真实场景示例：软件、销售、营销、DevOps、ML、HR |
+| [高级模式](advanced-patterns.md) | Guard、MCP 服务器、CI/CD、自定义脚本、FAQ |
+| **[场景指南](scenario/)** | **11 个真实场景演练——聊天、SaaS、CI/CD、医疗、金融、IoT 等** |
 
 ---
 
-## Quick Decision Guide
+## 快速决策指南
 
-| I want to... | Use |
+| 我想要… | 使用 |
 |--------------|-----|
-| Improve test coverage / reduce bundle size / any metric | `/autoresearch` (add `Iterations: N` for bounded runs) |
-| Don't know what metric to use | `/autoresearch:plan` |
-| Run a security audit | `/autoresearch:security` |
-| Ship a PR / deployment / release | `/autoresearch:ship` |
-| Optimize without breaking existing tests | Add `Guard: npm test` |
-| Hunt all bugs in a codebase | `/autoresearch:debug` (add `Iterations: 20` for bounded runs) |
-| Fix all errors (tests, types, lint) | `/autoresearch:fix` |
-| Debug then auto-fix | `/autoresearch:debug --fix` |
-| Check if something is ready to ship | `/autoresearch:ship --checklist-only` |
-| Explore edge cases for a feature | `/autoresearch:scenario` |
-| Generate test scenarios | `/autoresearch:scenario --domain software --format test-scenarios` |
-| Stress test a user journey | `/autoresearch:scenario --depth deep` |
-| I want expert opinions before I start | `/autoresearch:predict` |
-| Analyze this from multiple angles | `/autoresearch:predict --chain debug` |
-| Generate docs for a new codebase | `/autoresearch:learn --mode init` |
-| Update existing docs after changes | `/autoresearch:learn --mode update` |
-| Check if docs are stale or broken | `/autoresearch:learn --mode check` |
-| Quick codebase summary | `/autoresearch:learn --mode summarize` |
-| Debate an architecture decision | `/autoresearch:reason --domain software` |
-| Refine a proposal adversarially | `/autoresearch:reason --domain business --iterations 8` |
-| Converge then validate with experts | `/autoresearch:reason --chain predict` |
-| Pure A vs B competition (no synthesis) | `/autoresearch:reason --mode debate` |
+| 提升测试覆盖率 / 减小包体积 / 任何可量化指标 | `/autoresearch`（加上 `Iterations: N` 可限制运行次数） |
+| 不知道用哪个指标 | `/autoresearch:plan` |
+| 运行安全审计 | `/autoresearch:security` |
+| 提交 PR / 部署 / 发布版本 | `/autoresearch:ship` |
+| 优化的同时不破坏现有测试 | 添加 `Guard: npm test` |
+| 排查代码库中的所有 Bug | `/autoresearch:debug`（加上 `Iterations: 20` 可限制运行次数） |
+| 修复所有错误（测试、类型、Lint） | `/autoresearch:fix` |
+| 调试后自动修复 | `/autoresearch:debug --fix` |
+| 检查是否已准备好发布 | `/autoresearch:ship --checklist-only` |
+| 探索某功能的边界情况 | `/autoresearch:scenario` |
+| 生成测试场景 | `/autoresearch:scenario --domain software --format test-scenarios` |
+| 对用户路径进行压力测试 | `/autoresearch:scenario --depth deep` |
+| 开始前征询专家意见 | `/autoresearch:predict` |
+| 从多角度分析问题 | `/autoresearch:predict --chain debug` |
+| 为新代码库生成文档 | `/autoresearch:learn --mode init` |
+| 变更后更新现有文档 | `/autoresearch:learn --mode update` |
+| 检查文档是否过时或损坏 | `/autoresearch:learn --mode check` |
+| 快速了解代码库概况 | `/autoresearch:learn --mode summarize` |
+| 就架构决策展开辩论 | `/autoresearch:reason --domain software` |
+| 对提案进行对抗性精炼 | `/autoresearch:reason --domain business --iterations 8` |
+| 收敛后再经专家验证 | `/autoresearch:reason --chain predict` |
+| 纯粹的 A vs B 竞争（不做综合） | `/autoresearch:reason --mode debate` |
 
 ---
 
 <div align="center">
 
-**Built by [Udit Goenka](https://udit.co)** | [GitHub](https://github.com/uditgoenka/autoresearch) | [Follow @iuditg](https://x.com/iuditg)
+**作者：[Udit Goenka](https://udit.co)** | [GitHub](https://github.com/uditgoenka/autoresearch) | [关注 @iuditg](https://x.com/iuditg)
 
 </div>

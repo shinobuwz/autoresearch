@@ -1,289 +1,266 @@
-# Learn Workflow — /autoresearch:learn
+# 学习工作流 —— /autoresearch:learn
 
-Autonomous codebase documentation engine. Scouts codebase structure, learns patterns and architecture, generates/updates comprehensive documentation — then validates and iteratively improves until docs are accurate.
+自主代码库文档引擎。侦察代码库结构，学习模式和架构，生成/更新全面文档 —— 然后验证并迭代改善，直到文档准确反映代码库现实。
 
-**Core idea:** Scout → Generate → Validate → Fix → Repeat until docs match codebase reality.
+**核心思路：** 侦察 → 生成 → 验证 → 修复 → 重复，直到文档与代码库现实匹配。
 
-## Trigger
+## 触发条件
 
-- User invokes `/autoresearch:learn`
-- User says "learn this codebase", "generate docs", "document this project", "create documentation", "update docs", "check docs health", "docs status"
-- User wants to understand or document an unfamiliar codebase
+- 用户调用 `/autoresearch:learn`
+- 用户说"学习此代码库"、"生成文档"、"记录此项目"、"创建文档"、"更新文档"、"检查文档健康"、"文档状态"
+- 用户想要理解或记录不熟悉的代码库
 
-## Loop Support
+## 循环支持
 
 ```
-# Default — auto-detect mode and learn
+# 默认 —— 自动检测模式并学习
 /autoresearch:learn
 
-# Specific mode
+# 特定模式
 /autoresearch:learn --mode update
 
-# Bounded iterations for validation-fix loop
+# 验证-修复循环的有界迭代
 /autoresearch:learn
 Iterations: 5
 
-# Scoped learning
+# 范围限定学习
 /autoresearch:learn --scope src/api/**
 
-# Selective single-doc update
+# 选择性单文档更新
 /autoresearch:learn --mode update --file system-architecture.md
 ```
 
-## PREREQUISITE: Interactive Setup (when invoked without flags)
+## 前置条件：交互式设置（无标志调用时）
 
-**CRITICAL — BLOCKING PREREQUISITE:** If invoked without `--mode` or sufficient inline context, you MUST use `AskUserQuestion` to gather config BEFORE proceeding to Phase 1.
+**关键 —— 阻塞性前置条件：** 如果在没有 `--mode` 或足够内联上下文的情况下调用，你必须使用 `AskUserQuestion` 在进入第 1 阶段之前收集配置。
 
-**TOOL AVAILABILITY:** `AskUserQuestion` may be a deferred tool. If calling it fails, use `ToolSearch` to fetch the schema first, then retry. NEVER skip setup because of tool issues.
+**工具可用性：** `AskUserQuestion` 可能是延迟工具。如果调用失败，先使用 `ToolSearch` 获取 schema，然后重试。永远不要因为工具问题而跳过设置。
 
-### Pre-scan (before asking questions)
+### 预扫描（提问前）
 
-Detect project state for smart defaults:
-1. Does `docs/` exist? How many .md files? `ls docs/*.md 2>/dev/null | wc -l`
-2. Project type indicators: `ls package.json Cargo.toml go.mod pyproject.toml *.sln 2>/dev/null`
-3. Staleness: `git log -1 --format='%ci' -- docs/ 2>/dev/null` vs `git log -1 --format='%ci' 2>/dev/null`
-4. Scale: `find . -type f -not -path './.git/*' -not -path '*/node_modules/*' | wc -l`
+检测项目状态以获取智能默认值：
+1. `docs/` 是否存在？有多少个 .md 文件？`ls docs/*.md 2>/dev/null | wc -l`
+2. 项目类型指标：`ls package.json Cargo.toml go.mod pyproject.toml *.sln 2>/dev/null`
+3. 过时情况：`git log -1 --format='%ci' -- docs/ 2>/dev/null` vs `git log -1 --format='%ci' 2>/dev/null`
+4. 规模：`find . -type f -not -path './.git/*' -not -path '*/node_modules/*' | wc -l`
 
-### Questions (single AskUserQuestion call — 4 questions)
+### 问题（单次 AskUserQuestion 调用 —— 4 个问题）
 
-| # | Header | Question | Options (from pre-scan) |
+| # | 标题 | 问题 | 选项（来自预扫描） |
 |---|--------|----------|------------------------|
-| 1 | `Mode` | "What documentation operation?" | "Init — learn codebase from scratch, generate all docs (Recommended)" (if 0 docs), "Update — learn what changed, refresh docs (Recommended)" (if docs exist), "Check — read-only health assessment", "Summarize — quick codebase summary" |
-| 2 | `Scope` | "Which parts of the codebase should I learn?" | Detected top-level dirs as globs + "Everything (entire codebase)" |
-| 3 | `Depth` | "How comprehensive should documentation be?" | "Quick — overview + summary only", "Standard — all core docs (Recommended)", "Deep — comprehensive with deployment, design, API reference" |
-| 4 | `Launch` | "Ready to start learning?" | "Launch", "Edit config", "Cancel" |
+| 1 | `Mode` | "执行什么文档操作？" | "Init —— 从零开始学习代码库，生成所有文档（推荐）"（如果 0 个文档）、"Update —— 学习更改的内容，刷新文档（推荐）"（如果文档存在）、"Check —— 只读健康评估"、"Summarize —— 快速代码库摘要" |
+| 2 | `Scope` | "我应该学习代码库的哪些部分？" | 检测到的顶级目录作为 globs + "全部（整个代码库）" |
+| 3 | `Depth` | "文档应该有多全面？" | "快速 —— 仅概述 + 摘要"、"标准 —— 所有核心文档（推荐）"、"深度 —— 全面，包含部署、设计、API 参考" |
+| 4 | `Launch` | "准备好开始学习了吗？" | "启动"、"编辑配置"、"取消" |
 
-**Skip condition:** If user provides `--mode` + `--scope` or `--depth` → skip setup entirely.
+**跳过条件：** 如果用户提供了 `--mode` + `--scope` 或 `--depth` → 完全跳过设置。
 
-**State-aware defaults:**
-- `docs/` has 0 files → default Mode = Init
-- `docs/` has files → default Mode = Update
-- User says "check" / "health" → Mode = Check
-- User says "summarize" / "summary" → Mode = Summarize
+**状态感知默认值：**
+- `docs/` 有 0 个文件 → 默认 Mode = Init
+- `docs/` 有文件 → 默认 Mode = Update
+- 用户说"检查"/"健康" → Mode = Check
+- 用户说"摘要"/"总结" → Mode = Summarize
 
-**Cancel handling:** If user selects "Cancel" → exit: "Learning cancelled. Run `/autoresearch:learn` when ready."
+**取消处理：** 如果用户选择"取消" → 退出："`/autoresearch:learn` 学习已取消。准备好后运行 `/autoresearch:learn`。"
 
-## Architecture
+## 架构
 
 ```
 /autoresearch:learn
-  ├── Phase 1: Scout — Parallel codebase reconnaissance
-  ├── Phase 2: Analyze — Structure detection + project type classification
-  ├── Phase 3: Map — Dynamic doc discovery + gap analysis
-  ├── Phase 4: Generate — Spawn docs-manager with structured prompt
-  ├── Phase 5: Validate — Mechanical verification (refs, links, completeness)
-  ├── Phase 6: Fix — Re-generate failed docs with validation feedback (LOOP)
-  ├── Phase 7: Finalize — Size check, inventory, git diff summary
-  └── Phase 8: Log — Record results to learn-results.tsv
+  ├── 第 1 阶段：侦察 —— 并行代码库侦察
+  ├── 第 2 阶段：分析 —— 结构检测 + 项目类型分类
+  ├── 第 3 阶段：映射 —— 动态文档发现 + 差距分析
+  ├── 第 4 阶段：生成 —— 使用结构化提示生成 docs-manager
+  ├── 第 5 阶段：验证 —— 机械验证（引用、链接、完整性）
+  ├── 第 6 阶段：修复 —— 使用验证反馈重新生成失败的文档（循环）
+  ├── 第 7 阶段：最终化 —— 大小检查、清单、git diff 摘要
+  └── 第 8 阶段：记录 —— 将结果记录到 learn-results.tsv
 ```
 
-## Phase 1: Scout — Parallel Codebase Reconnaissance
+## 第 1 阶段：侦察 —— 并行代码库侦察
 
-**Mode-specific:**
-- **Init / Update / Summarize (with `--scan`):** Execute full scout
-- **Check:** SKIP entirely (read-only mode — jump to Phase 2)
-- **Summarize (without `--scan`):** SKIP (use existing docs only — jump to Phase 3)
+**模式特定：**
+- **Init / Update / Summarize（带 `--scan`）：** 执行完整侦察
+- **Check：** 完全跳过（只读模式 —— 跳到第 2 阶段）
+- **Summarize（不带 `--scan`）：** 跳过（仅使用现有文档 —— 跳到第 3 阶段）
 
-**Steps:**
+**步骤：**
 
-1. Scan codebase, calculate files/LOC per directory
-2. **Exclusion list:** `.claude`, `.opencode`, `.git`, `node_modules`, `__pycache__`, `secrets`, `vendor`, `dist`, `build`, `.next`, `.nuxt`, `coverage`, `generated`, `*.min.js`, `.cache`, `.tmp`
-   - **Test directories (`tests`, `__tests__`) are NOT excluded** — scouts should scan test structure (file patterns, frameworks, fixtures) for testing-guide.md generation. Scouts read test metadata, not individual test logic.
-3. **Scale awareness:**
-   - Count total files: `find . -type f -not -path './.git/*' -not -path '*/node_modules/*' | wc -l`
-   - If >5000 files: increase scout parallelism, add summarization step for reports
-   - If >10000 files: warn user, suggest scoping with `--scope`
-4. Activate `ck:scout` skill for parallel codebase exploration
-5. **Scout validation:** After scouts return, verify reports contain meaningful data. If all scouts return empty/minimal: STOP → warn: "Scout found minimal code. Verify project has source files or adjust scope with `--scope`."
-6. **Monorepo detection:** Check for `workspaces` in package.json, `lerna.json`, `pnpm-workspace.yaml`, `Cargo.toml` with `[workspace]`. If detected → note workspace structure in context.
-7. Merge scout reports. Estimate token count: `total_report_lines × 5`. If >100K estimated tokens → summarize merged reports before passing downstream.
+1. 扫描代码库，计算每个目录的文件数/LOC
+2. **排除列表：** `.claude`、`.opencode`、`.git`、`node_modules`、`__pycache__`、`secrets`、`vendor`、`dist`、`build`、`.next`、`.nuxt`、`coverage`、`generated`、`*.min.js`、`.cache`、`.tmp`
+   - **测试目录（`tests`、`__tests__`）不被排除** —— 侦察应扫描测试结构（文件模式、框架、fixtures）以生成 testing-guide.md。侦察读取测试元数据，而不是单个测试逻辑。
+3. **规模感知：**
+   - 计算总文件数：`find . -type f -not -path './.git/*' -not -path '*/node_modules/*' | wc -l`
+   - 如果 >5000 个文件：增加侦察并行度，为报告添加摘要步骤
+   - 如果 >10000 个文件：警告用户，建议使用 `--scope` 限定范围
+4. 激活 `ck:scout` 技能以进行并行代码库探索
+5. **侦察验证：** 侦察返回后，验证报告包含有意义的数据。如果所有侦察都返回空/最小内容：停止 → 警告："侦察发现最少代码。验证项目是否有源文件，或使用 `--scope` 调整范围。"
+6. **Monorepo 检测：** 检查 package.json 中的 `workspaces`、`lerna.json`、`pnpm-workspace.yaml`、带 `[workspace]` 的 `Cargo.toml`。如果检测到 → 在上下文中注意工作区结构。
+7. 合并侦察报告。估计 token 数量：`total_report_lines × 5`。如果 >100K 估计 tokens → 在传递下游之前汇总合并的报告。
 
-**Incremental scouting (planned):**
-- If `learn/` output directory exists from a previous run, read `scout-context.md` for cached context
-- Compare `git log --oneline` since the cached scout's commit hash
-- If <20 files changed: use cached scout + targeted re-scout of changed dirs only
-- If >20 files changed or no cache: full scout as normal
-- **Note:** This is optimization scaffolding — full scout is always the fallback
+**输出：** `✓ 第 1 阶段：侦察 —— 分析了 [N] 个文件，[M] 个目录，[K] LOC`
 
-**Update mode optimization — git-diff scoping:**
-- Run `git diff --name-only HEAD~10 -- '*.ts' '*.js' '*.py' '*.go' '*.rs' '*.java' '*.rb' 2>/dev/null | head -30`
-- If changes concentrated in <3 directories → hint scouts to prioritize those areas
-- Additive: scouts still cover full codebase, but changed areas get extra attention
+## 第 2 阶段：分析 —— 结构检测 + 分类
 
-Output: `✓ Phase 1: Scouted — [N] files, [M] directories, [K] LOC analyzed`
+1. 从侦察报告中检测**项目类型**：库、web 应用、CLI 工具、API 服务器、基础设施、monorepo
+2. 检测**技术栈**：语言、框架、构建工具、测试运行器
+3. 检测**现有文档结构：** `ls docs/*.md 2>/dev/null`
+4. 计算**过时差距：**
+   - 最后代码提交：`git log -1 --format='%ci' -- $(git ls-files '*.ts' '*.js' '*.py' '*.go' '*.rs' '*.java' '*.rb' | head -1) 2>/dev/null`
+   - 最后文档提交：`git log -1 --format='%ci' -- docs/ 2>/dev/null`
+   - 两者之间的天数差距
 
-## Phase 2: Analyze — Structure Detection + Classification
+**模式特定行为：**
+- **Init：** 项目类型决定要创建哪些文档（第 3 阶段）
+- **Update：** 过时情况 + 更改区域决定更新优先级
+- **Check：** 过时情况 + 验证 = 健康报告（第 5 阶段输出报告，然后停止）
+- **Summarize：** 项目类型塑造摘要章节
 
-1. Detect **project type** from scout reports: library, web app, CLI tool, API server, infrastructure, monorepo
-2. Detect **tech stack**: languages, frameworks, build tools, test runners
-3. Detect **existing doc structure:** `ls docs/*.md 2>/dev/null`
-4. Calculate **staleness gap:**
-   - Last code commit: `git log -1 --format='%ci' -- $(git ls-files '*.ts' '*.js' '*.py' '*.go' '*.rs' '*.java' '*.rb' | head -1) 2>/dev/null`
-   - Last docs commit: `git log -1 --format='%ci' -- docs/ 2>/dev/null`
-   - Gap in days between the two
+**输出：** `✓ 第 2 阶段：分析 —— [type] 项目，[N] 个现有文档，过时：[X] 天`
 
-**Mode-specific behavior:**
-- **Init:** Project type determines which docs to create (Phase 3)
-- **Update:** Staleness + changed areas determine update priority
-- **Check:** Staleness + validation = health report (Phase 5 outputs report, then STOP)
-- **Summarize:** Project type shapes summary sections
+## 第 3 阶段：映射 —— 动态文档发现 + 差距分析
 
-Output: `✓ Phase 2: Analyzed — [type] project, [N] existing docs, staleness: [X] days`
+### Init 模式 —— 确定要创建的文档
 
-## Phase 3: Map — Dynamic Doc Discovery + Gap Analysis
+**始终创建：**
+- `docs/project-overview-pdr.md` —— 项目概述和 PDR
+- `docs/codebase-summary.md` —— 带文件清单的代码库摘要
+- `docs/code-standards.md` —— 代码库结构和代码标准
+- `docs/system-architecture.md` —— 系统架构
+- 根目录的 `README.md`（创建或更新，最多 300 行）
 
-### Init Mode — Determine Docs to Create
+**有条件创建（基于第 2 阶段的项目信号）：**
+- `docs/deployment-guide.md` —— 如果检测到 Dockerfile、CI 配置（`.github/workflows`、`.gitlab-ci.yml`）、部署脚本或云配置
+- `docs/design-guidelines.md` —— 如果检测到 UI 组件、CSS/样式文件或前端框架
+- `docs/project-roadmap.md` —— 如果项目有里程碑、问题或 TODO 跟踪
+- `docs/api-reference.md` —— 如果检测到 API 路由、控制器、解析器或 OpenAPI/Swagger 规范。包括带方法、路径、描述、请求/响应形状的端点目录
+- `docs/testing-guide.md` —— 如果检测到测试目录（`tests/`、`__tests__/`、`spec/`）、测试配置（jest.config、vitest.config、pytest.ini）或 CI 测试步骤。记录测试策略、如何运行测试、覆盖率预期、fixture 模式
+- `docs/configuration-guide.md` —— 如果检测到 `.env.example`、`config/` 目录、功能标志或环境特定配置。记录所有环境变量、配置键及其用途
+- `docs/changelog.md` —— 使用约定提交解析从 `git log --oneline --no-merges -50` 生成。按类型分组（feat、fix、docs、refactor）。仅在 init 时；update 模式追加新条目
 
-**Always create:**
-- `docs/project-overview-pdr.md` — Project overview and PDR
-- `docs/codebase-summary.md` — Codebase summary with file inventory
-- `docs/code-standards.md` — Codebase structure and code standards
-- `docs/system-architecture.md` — System architecture
-- `README.md` at root (create or update, max 300 lines)
+### Update 模式 —— 并行读取现有文档
 
-**Conditional creation (based on project signals from Phase 2):**
-- `docs/deployment-guide.md` — if Dockerfile, CI config (`.github/workflows`, `.gitlab-ci.yml`), deploy scripts, or cloud config detected
-- `docs/design-guidelines.md` — if UI components, CSS/style files, or frontend framework detected
-- `docs/project-roadmap.md` — if project has milestones, issues, or TODO tracking
-- `docs/api-reference.md` — if API routes, controllers, resolvers, or OpenAPI/Swagger specs detected. Include endpoint catalog with method, path, description, request/response shapes
-- `docs/testing-guide.md` — if test directories (`tests/`, `__tests__/`, `spec/`), test config (jest.config, vitest.config, pytest.ini), or CI test steps detected. Document test strategy, how to run tests, coverage expectations, fixture patterns
-- `docs/configuration-guide.md` — if `.env.example`, `config/` directory, feature flags, or environment-specific configs detected. Document all env vars, config keys, and their purpose
-- `docs/changelog.md` — generate from `git log --oneline --no-merges -50` using conventional commit parsing. Group by type (feat, fix, docs, refactor). Only on init; update mode appends new entries
+**你（主 agent）必须生成读取器** —— 子 agent 不能生成子 agent。
 
-### Update Mode — Read Existing Docs in Parallel
-
-**You (main agent) must spawn readers** — subagents cannot spawn subagents.
-
-1. Discover docs dynamically: `ls docs/*.md 2>/dev/null`
-2. **Filter:** `*.md` files only — skip binary files (.pdf, .png, .drawio)
-3. Count + LOC: `wc -l docs/*.md 2>/dev/null | sort -rn`
-4. **Strategy by count:**
-   - **0 files:** Warn via AskUserQuestion: "No docs found. Switch to init mode? [yes/cancel]". If yes → restart as init. If cancel → STOP.
-   - **1-3 files:** Skip parallel reading, docs-manager reads directly
-   - **4-6 files:** Spawn 2-3 `Explore` agents
-   - **7+ files:** Spawn 4-5 `Explore` agents (max 5)
-5. **Context budget:** If total docs LOC >5000 → warn in docs-manager prompt about summarization
-6. Distribute by LOC (larger files get dedicated agent)
-7. **Explore agent output contract:**
+1. 动态发现文档：`ls docs/*.md 2>/dev/null`
+2. **过滤：** 仅 `*.md` 文件 —— 跳过二进制文件（.pdf、.png、.drawio）
+3. 计数 + LOC：`wc -l docs/*.md 2>/dev/null | sort -rn`
+4. **按数量的策略：**
+   - **0 个文件：** 通过 AskUserQuestion 警告："未发现文档。切换到 init 模式？[是/取消]"。如果是 → 作为 init 重新启动。如果取消 → 停止。
+   - **1-3 个文件：** 跳过并行读取，docs-manager 直接读取
+   - **4-6 个文件：** 生成 2-3 个 `Explore` agent
+   - **7+ 个文件：** 生成 4-5 个 `Explore` agent（最多 5 个）
+5. **上下文预算：** 如果总文档 LOC >5000 → 在 docs-manager 提示中警告摘要
+6. 按 LOC 分配（较大文件获得专用 agent）
+7. **Explore agent 输出契约：**
    ```
-   "Read these markdown docs. For each file return EXACTLY this format:
+   "读取这些 markdown 文档。对于每个文件，以完全以下格式返回：
    ## {filename}
-   **Purpose:** one-line summary
-   **Key sections:** bullet list of main headings
-   **Needs update:** areas likely stale or incomplete based on content
+   **Purpose:** 一行摘要
+   **Key sections:** 主要标题的项目符号列表
+   **Needs update:** 基于内容可能过时或不完整的区域
 
    Files: {list}"
    ```
-8. Merge Explore results into context
+8. 将 Explore 结果合并到上下文中
 
-**Selective update:** If `--file <name>` provided → scope to that single file only, skip parallel reading.
+**选择性更新：** 如果提供了 `--file <name>` → 仅限于该单个文件，跳过并行读取。
 
-**Diff-based doc targeting (update mode optimization):**
-- After git-diff scoping identifies changed source files, map them to affected docs:
-  - `src/api/**` changes → prioritize `api-reference.md`, `system-architecture.md`
-  - `src/components/**` changes → prioritize `design-guidelines.md`
-  - `tests/**` changes → prioritize `testing-guide.md`
-  - `package.json` / dependency changes → prioritize `codebase-summary.md` (dependency section)
-  - Config file changes → prioritize `configuration-guide.md`
-  - New files in `src/` → prioritize `code-standards.md`, `system-architecture.md`
-- Instruct docs-manager to focus regeneration effort on mapped docs, light-touch others
-- This is advisory, not exclusive — all docs still get reviewed, mapped ones get deeper updates
+### Check 模式 —— 仅清单
 
-### Check Mode — Inventory Only
+1. 列出所有文档及 LOC：`wc -l docs/*.md 2>/dev/null | sort -rn`
+2. 获取每个文件的最后修改日期：`stat -f '%Sm' -t '%Y-%m-%d' docs/*.md 2>/dev/null`（macOS）或 `stat -c '%y' docs/*.md 2>/dev/null`（Linux）
+3. 报告哪些标准文档类型存在 vs 缺少（信息性，不是规范性）
+4. → 直接进入第 5 阶段进行验证（跳过第 4 阶段）
 
-1. List all docs with LOC: `wc -l docs/*.md 2>/dev/null | sort -rn`
-2. Get last modified date per file: `stat -f '%Sm' -t '%Y-%m-%d' docs/*.md 2>/dev/null` (macOS) or `stat -c '%y' docs/*.md 2>/dev/null` (Linux)
-3. Report which standard doc types exist vs missing (informational, not prescriptive)
-4. → Proceed directly to Phase 5 for validation (skip Phase 4)
+### Summarize 模式 —— 读取摘要上下文
 
-### Summarize Mode — Read Summary Context
+1. 如果存在读取 `docs/codebase-summary.md`（如果缺少则创建）
+2. 如果带 `--scan` 标志：使用第 1 阶段的合并侦察报告
+3. 如果没有 `--scan`：仅读取现有 `docs/*.md` 以获取交叉引用上下文
+4. 如果提供了 `--topics <list>`：专注于这些主题
 
-1. Read `docs/codebase-summary.md` if exists (will be created if missing)
-2. If `--scan` flag: use merged scout reports from Phase 1
-3. If no `--scan`: read existing `docs/*.md` for cross-reference context only
-4. If `--topics <list>` provided: focus on those topics
+**输出：** `✓ 第 3 阶段：映射 —— 要创建/更新的 [N] 个文档，识别了 [M] 个差距`
 
-Output: `✓ Phase 3: Mapped — [N] docs to create/update, [M] gaps identified`
+## 第 4 阶段：生成 —— 生成 docs-manager Agent
 
-## Phase 4: Generate — Spawn docs-manager Agent
+**关键：** 通过 Task 工具生成 `docs-manager` agent，附带所有收集的上下文。不要等待用户输入。
 
-**CRITICAL:** Spawn `docs-manager` agent via Task tool with all gathered context. Do not wait for user input.
+**模式特定：**
+- **Init：** 创建第 3 阶段确定的所有文档
+- **Update：** 更新所有发现的 `docs/*.md` + 用户的自定义文档
+- **Check：** 跳过（只读 —— 跳到第 5 阶段）
+- **Summarize：** 仅创建/更新 `docs/codebase-summary.md`
 
-**Mode-specific:**
-- **Init:** Create all docs determined in Phase 3
-- **Update:** Update all discovered `docs/*.md` + user's custom docs
-- **Check:** SKIP (read-only — jump to Phase 5)
-- **Summarize:** Create/update `docs/codebase-summary.md` only
+### 预生成
 
-### Pre-generation
+确保目标目录存在：`mkdir -p docs/`
 
-Ensure target directory exists: `mkdir -p docs/`
+### docs-manager 提示模板
 
-### docs-manager Prompt Template
+在 agent 提示中包含以下所有内容：
 
-Include ALL of the following in the agent prompt:
+1. **合并的侦察报告**（如果估计 >100K tokens 则汇总）
+2. **文档读取结果**（来自第 3 阶段 Explore agent —— 仅 Update 模式）
+3. **Git-diff 提示**（来自第 1 阶段 —— 仅 Update 模式）
+4. **项目类型 + 技术栈**（来自第 2 阶段）
+5. **Monorepo 结构**（如果在第 1 阶段检测到）
+6. **文件列表：** 要创建/更新的所有文档的显式列表
+7. **约束：** 每个文档文件必须保持在 `{docs.maxLoc}` 行以下（默认：800）
+8. **约束：** README 必须保持在 300 行以下
+9. **指令（Init）：** "根据检测到的项目类型调整文档内容。不要生成通用样板。"
+10. **指令（Update）：** "保留用户的自定义文档结构和内容。更新信息，不要重组。"
+11. **指令（Mermaid）：** "在 `system-architecture.md` 中包含 Mermaid 图表 —— 至少：组件关系图、数据流图和服务依赖图。使用 \`\`\`mermaid 代码块。对于 API 项目，添加请求流图。对于前端，添加组件层次结构。"
+12. **指令（依赖）：** "在 `codebase-summary.md` 中，包含 **Key Dependencies** 章节，列出前 10-15 个依赖，包括：包名、版本、用途（一行）以及是运行时还是开发依赖。从 package.json/requirements.txt/Cargo.toml 中解析。"
+13. **指令（交叉引用）：** "在相关文档之间添加'另见'链接。示例：system-architecture.md 应链接到 api-reference.md 以获取端点详情，code-standards.md 应链接到 testing-guide.md 以获取测试模式。使用相对 markdown 链接：`[API Reference](api-reference.md)`。"
+14. **指令（格式）：** 如果设置了 `--format` 标志，以指定格式而非 Markdown 输出。目前支持：`markdown`（默认）。计划中：`confluence`、`rst`、`html`。
 
-1. **Merged scout reports** (summarized if >100K est. tokens)
-2. **Doc reading results** (from Phase 3 Explore agents — Update mode only)
-3. **Git-diff hints** (from Phase 1 — Update mode only)
-4. **Project type + tech stack** (from Phase 2)
-5. **Monorepo structure** (if detected in Phase 1)
-6. **File list:** Explicit list of all docs to create/update
-7. **Constraint:** Each doc file must stay under `{docs.maxLoc}` lines (default: 800)
-8. **Constraint:** README must stay under 300 lines
-9. **Instruction (Init):** "Adapt doc content to the detected project type. Do not generate generic boilerplate."
-10. **Instruction (Update):** "Preserve the user's custom doc structure and content. Update information, don't reorganize."
-11. **Instruction (Mermaid):** "Include Mermaid diagrams in `system-architecture.md` — at minimum: component relationship diagram, data flow diagram, and service dependency graph. Use ```mermaid code blocks. For API projects, add request flow diagrams. For frontends, add component hierarchy."
-12. **Instruction (Dependencies):** "In `codebase-summary.md`, include a **Key Dependencies** section listing the top 10-15 dependencies with: package name, version, purpose (one line), and whether it's a runtime or dev dependency. Parse from package.json/requirements.txt/Cargo.toml."
-13. **Instruction (Cross-references):** "Add 'See also' links between related docs. Example: system-architecture.md should link to api-reference.md for endpoint details, code-standards.md should link to testing-guide.md for test patterns. Use relative markdown links: `[API Reference](api-reference.md)`."
-14. **Instruction (Format):** If `--format` flag is set, output in the specified format instead of Markdown. Currently supported: `markdown` (default). Planned: `confluence`, `rst`, `html`.
-
-### Additional Requests Passthrough
+### 附加请求传递
 
 ```
 <additional_requests>
-  $ARGUMENTS (with flags stripped)
+  $ARGUMENTS（已去除标志）
 </additional_requests>
 ```
 
-Output: `✓ Phase 4: Generated — [N] docs created/updated`
+**输出：** `✓ 第 4 阶段：生成 —— [N] 个文档已创建/更新`
 
-## Phase 5: Validate — Mechanical Verification
+## 第 5 阶段：验证 —— 机械验证
 
-### Post-generation Inventory
+### 生成后清单
 
-1. List files: `ls docs/*.md 2>/dev/null`
-2. Compare against expected files (from Phase 3 mapping)
-3. Flag: missing expected files, unexpected new files (informational)
+1. 列出文件：`ls docs/*.md 2>/dev/null`
+2. 与预期文件（来自第 3 阶段映射）比较
+3. 标记：缺少预期文件、意外的新文件（信息性）
 
-### Script Validation
+### 脚本验证
 
-1. Check script exists: `[ -f "$HOME/.claude/scripts/validate-docs.cjs" ]`
-2. If exists: run `node $HOME/.claude/scripts/validate-docs.cjs docs/`
-3. Checks performed: code references exist, internal links resolve, config keys are real, markdown syntax valid
-4. Display validation report (warnings listed)
-5. If script missing: skip with note "Validation script not found — skipping script validation"
+1. 检查脚本是否存在：`[ -f "$HOME/.claude/scripts/validate-docs.cjs" ]`
+2. 如果存在：运行 `node $HOME/.claude/scripts/validate-docs.cjs docs/`
+3. 执行的检查：代码引用是否存在、内部链接是否解析、配置键是否真实、markdown 语法是否有效
+4. 显示验证报告（列出警告）
+5. 如果脚本缺失：跳过并注意"未找到验证脚本 —— 跳过脚本验证"
 
-### Size Check
+### 大小检查
 
 1. `wc -l docs/*.md README.md 2>/dev/null | sort -rn`
-2. Use `docs.maxLoc` from session context (default: 800)
-3. Flag files exceeding limit with delta (e.g., "system-architecture.md: 923 lines, 123 over limit")
+2. 使用会话上下文中的 `docs.maxLoc`（默认：800）
+3. 标记超过限制的文件，附带 delta（例如 "system-architecture.md: 923 lines, 123 over limit"）
 
-### Calculate Metric
+### 计算指标
 
 ```
 validation_score = (docs_passing_all_checks / total_docs) × 100
 ```
 
-**Decision:**
-- 100% → Skip Phase 6, proceed to Phase 7
-- <100% → Proceed to Phase 6 (fix loop)
-- `--no-fix` flag set → Accept current state, proceed to Phase 7
+**决策：**
+- 100% → 跳过第 6 阶段，进入第 7 阶段
+- <100% → 进入第 6 阶段（修复循环）
+- 设置了 `--no-fix` 标志 → 接受当前状态，进入第 7 阶段
 
-### Check Mode: Health Report (then STOP)
+### Check 模式：健康报告（然后停止）
 
-If mode is `check`, output health report and stop:
+如果模式是 `check`，输出健康报告并停止：
 
 ```
 === Documentation Health Report ===
@@ -304,67 +281,67 @@ Coverage: [list present vs missing standard doc types]
 Recommendation: [action to take]
 ```
 
-**STOP after check report.** Do not proceed to Phase 6-8.
+**check 报告后停止。** 不要继续进入第 6-8 阶段。
 
-Output: `✓ Phase 5: Validated — [N]% pass rate, [M] warnings`
+**输出：** `✓ 第 5 阶段：验证 —— [N]% 通过率，[M] 个警告`
 
-## Phase 6: Fix — Validation-Fix Loop (AUTORESEARCH CORE)
+## 第 6 阶段：修复 —— 验证-修复循环（AUTORESEARCH 核心）
 
-**Only entered if `validation_score < 100%` AND `--no-fix` is NOT set.**
+**仅当 `validation_score < 100%` 且未设置 `--no-fix` 时进入。**
 
-This is the core autoresearch iteration pattern applied to documentation.
+这是应用于文档的核心 autoresearch 迭代模式。
 
-### Fix Loop
+### 修复循环
 
 ```
 FIX_ITERATION = 0
 MAX_FIX_ITERATIONS = 3
 
 LOOP:
-  1. Collect validation failures: (file, issue_type, severity, details)
-  2. Re-spawn docs-manager with:
-     - Original generation context (from Phase 4)
-     - Validation report with SPECIFIC issues to fix
-     - Instruction: "Fix ONLY the flagged issues below. Do not rewrite entire documents."
-  3. Re-run Phase 5 validation checks
+  1. 收集验证失败：(file, issue_type, severity, details)
+  2. 使用以下内容重新生成 docs-manager：
+     - 原始生成上下文（来自第 4 阶段）
+     - 带有要修复的特定问题的验证报告
+     - 指令："仅修复下面标记的问题。不要重写整个文档。"
+  3. 重新运行第 5 阶段验证检查
   4. FIX_ITERATION += 1
-  5. DECIDE:
-     - validation_score = 100% → KEEP, proceed to Phase 7
-     - validation_score improved AND FIX_ITERATION < MAX → RETRY (loop)
-     - validation_score NOT improved OR FIX_ITERATION >= MAX → ACCEPT with warnings, proceed to Phase 7
-  6. Log fix attempt to results
+  5. 决策：
+     - validation_score = 100% → 保留，进入第 7 阶段
+     - validation_score 改善且 FIX_ITERATION < MAX → 重试（循环）
+     - validation_score 未改善或 FIX_ITERATION >= MAX → 带警告接受，进入第 7 阶段
+  6. 记录修复尝试到结果
 ```
 
-### Fix Strategies by Issue Type
+### 按问题类型分类的修复策略
 
-| Issue | Fix Strategy |
+| 问题 | 修复策略 |
 |-------|-------------|
-| Broken code reference | Grep codebase for correct path/name, update ref |
-| Broken internal link | Check docs/ for correct filename, fix link |
-| Invalid config key | Search project config files, correct key name |
-| Oversized file | Split into focused sub-docs or trim redundant sections |
-| Missing required section | Generate section from scout context |
+| 损坏的代码引用 | grep 代码库以找到正确路径/名称，更新引用 |
+| 损坏的内部链接 | 检查 docs/ 以找到正确文件名，修复链接 |
+| 无效的配置键 | 搜索项目配置文件，更正键名 |
+| 超大文件 | 拆分为专注的子文档或修剪冗余章节 |
+| 缺少必需章节 | 从侦察上下文生成章节 |
 
-Output: `✓ Phase 6: Fixed — [N] issues resolved in [M] iterations` or `⚠ Phase 6: [N] warnings remaining after 3 attempts`
+**输出：** `✓ 第 6 阶段：修复 —— 在 [M] 次迭代中解决了 [N] 个问题` 或 `⚠ 第 6 阶段：3 次尝试后剩余 [N] 个警告`
 
-## Phase 7: Finalize — Inventory + Summary
+## 第 7 阶段：最终化 —— 清单 + 摘要
 
-1. **Git diff summary:** `git diff --stat docs/ README.md 2>/dev/null`
-2. **Report:**
-   - Files created (new)
-   - Files updated (changed)
-   - Files unchanged
-   - Total docs count + LOC
-3. **Size compliance:** List any files still over limit
-4. **Summarize mode special:** If `codebase-summary.md` exceeds `maxLoc` → trim to essential sections
+1. **Git diff 摘要：** `git diff --stat docs/ README.md 2>/dev/null`
+2. **报告：**
+   - 创建的文件（新）
+   - 更新的文件（更改）
+   - 未更改的文件
+   - 总文档数 + LOC
+3. **大小合规：** 列出仍超出限制的文件
+4. **Summarize 模式特殊处理：** 如果 `codebase-summary.md` 超过 `maxLoc` → 修剪到基本章节
 
-Output: `✓ Phase 7: Finalized — [N] files ready`
+**输出：** `✓ 第 7 阶段：最终化 —— [N] 个文件就绪`
 
-## Phase 8: Log — Record Results
+## 第 8 阶段：记录 —— 记录结果
 
-### Results File
+### 结果文件
 
-Append to `learn-results.tsv` in the output directory:
+追加到输出目录中的 `learn-results.tsv`：
 
 ```tsv
 iteration	mode	docs_generated	docs_updated	validation_score	fix_iterations	learn_score	duration_s
@@ -372,7 +349,7 @@ iteration	mode	docs_generated	docs_updated	validation_score	fix_iterations	learn
 2	update	0	5	85	2	78	62
 ```
 
-### Progress Report (every 5 iterations if bounded)
+### 每 5 次迭代进度报告（如果有界）
 
 ```
 === Learn Progress (iteration N) ===
@@ -383,96 +360,96 @@ Coverage: [C]/[D] core docs present
 Learn score: [S]
 ```
 
-### Final Summary (on completion or iteration limit)
+### 最终摘要（完成或迭代限制时）
 
-Write `summary.md` to output directory:
-- Mode used, scope, depth
-- Baseline state → final state
-- Docs created/updated with one-line descriptions
-- Validation score trajectory
+将 `summary.md` 写入输出目录：
+- 使用的模式、范围、深度
+- 基线状态 → 最终状态
+- 创建/更新的文档及一行描述
+- 验证分数轨迹
 - Learn score
-- Remaining warnings (if any)
-- Recommended next steps
+- 剩余警告（如果有）
+- 推荐的后续步骤
 
-## Flags
+## 标志
 
-| Flag | Purpose | Default |
+| 标志 | 用途 | 默认值 |
 |------|---------|---------|
-| `--mode <mode>` | Operation: init, update, check, summarize | Auto-detect from docs/ state |
-| `--scope <glob>` | Limit codebase learning to specific dirs/files | Everything |
-| `--depth <level>` | Doc comprehensiveness: quick, standard, deep | standard |
-| `--scan` | Force fresh codebase scout (summarize mode) | false |
-| `--topics <list>` | Focus summarize on specific topics | all |
-| `--file <name>` | Selective update — target single doc file | all docs |
-| `--no-fix` | Skip validation-fix loop (accept first-pass) | false |
-| `--format <fmt>` | Output format: `markdown` (default). Planned: `confluence`, `rst`, `html` | markdown |
+| `--mode <mode>` | 操作：init、update、check、summarize | 从 docs/ 状态自动检测 |
+| `--scope <glob>` | 将代码库学习限制到特定目录/文件 | 全部 |
+| `--depth <level>` | 文档全面性：quick、standard、deep | standard |
+| `--scan` | 在 summarize 模式中强制新鲜代码库侦察 | false |
+| `--topics <list>` | 专注摘要于特定主题 | 全部 |
+| `--file <name>` | 选择性更新 —— 目标单个文档文件 | 所有文档 |
+| `--no-fix` | 跳过验证-修复循环（接受第一次尝试） | false |
+| `--format <fmt>` | 输出格式：`markdown`（默认）。计划中：`confluence`、`rst`、`html` | markdown |
 
-## Composite Metric
+## 综合指标
 
 ```
 learn_score = (validation_score% × 0.5)
             + (docs_coverage% × 0.3)
             + (size_compliance% × 0.2)
 
-Where:
+其中：
   validation_score = passing_docs / total_docs × 100
   docs_coverage = existing_core_docs / expected_core_docs × 100
   size_compliance = docs_under_limit / total_docs × 100
 ```
 
-| Score | Rating |
+| 分数 | 评级 |
 |-------|--------|
-| 90-100 | Excellent — docs are comprehensive and valid |
-| 70-89 | Good — minor gaps or warnings |
-| <70 | Needs work — significant gaps or validation failures |
+| 90-100 | 优秀 —— 文档全面且有效 |
+| 70-89 | 良好 —— 有少量差距或警告 |
+| <70 | 需要改进 —— 显著差距或验证失败 |
 
-## What NOT to Do — Anti-Patterns
+## 不要做的事 —— 反模式
 
-| Anti-Pattern | Why Wrong | Do This Instead |
+| 反模式 | 为什么错 | 应该这样做 |
 |---|---|---|
-| Generate docs without scouting first | Produces hallucinated content disconnected from reality | Always scout → learn actual structure → then generate |
-| Hardcode expected doc file list | Misses user's custom docs, breaks when files renamed | Dynamic discovery: scan `docs/*.md` at runtime |
-| Skip validation on freshly generated docs | "New docs can't have errors" is wrong — LLMs hallucinate references | Always validate. Init and update both run Phase 5 |
-| Retry validation-fix loop indefinitely | Diminishing returns after 3 attempts, wastes tokens | Cap at 3 retries, accept with warnings |
-| Scout entire monorepo without scoping | Context overflow, massive token waste | Detect monorepo early, suggest `--scope` to user |
-| Generate deployment-guide.md for a library | Irrelevant docs erode trust in all generated content | Create conditional docs only when project signals detected |
-| Overwrite user's custom docs on update | Destroys manual work, violates trust | Discover custom docs, preserve their structure, update content only |
-| Run check mode then modify files | Check is strictly read-only diagnostic | Use update mode for modifications |
+| 不先侦察就生成文档 | 产生与现实脱节的幻觉内容 | 始终侦察 → 学习实际结构 → 然后生成 |
+| 硬编码预期文档文件列表 | 遗漏用户的自定义文档，文件重命名时出错 | 动态发现：运行时扫描 `docs/*.md` |
+| 跳过对新生成文档的验证 | "新文档不会有错误"是错的 —— LLM 会幻觉引用 | 始终验证。Init 和 update 都运行第 5 阶段 |
+| 无限重试验证-修复循环 | 3 次尝试后回报递减，浪费 tokens | 限制在 3 次重试，带警告接受 |
+| 不限定范围就侦察整个 monorepo | 上下文溢出，大量 token 浪费 | 早期检测 monorepo，建议用户使用 `--scope` |
+| 为库生成 deployment-guide.md | 不相关的文档侵蚀对所有生成内容的信任 | 仅在检测到项目信号时创建有条件的文档 |
+| 在 update 时覆盖用户的自定义文档 | 破坏手动工作，违背信任 | 发现自定义文档，保留其结构，仅更新内容 |
+| 在 check 模式下运行后修改文件 | Check 是严格只读的诊断 | 用 update 模式进行修改 |
 
-## Output Directory
+## 输出目录
 
 ```
 learn/{YYMMDD}-{HHMM}-{slug}/
-├── learn-results.tsv     # iteration log (tsv)
-├── summary.md            # executive summary
-├── validation-report.md  # last validation output
-└── scout-context.md      # merged scout reports (reference)
+├── learn-results.tsv     # 迭代日志（tsv）
+├── summary.md            # 执行摘要
+├── validation-report.md  # 最后的验证输出
+└── scout-context.md      # 合并的侦察报告（参考）
 ```
 
-**Generated/updated docs go to `docs/` directly** — not the learn/ output folder.
-**learn/ is the audit trail** — records what was learned, validated, and fixed.
+**生成/更新的文档直接放入 `docs/`** —— 不放入 learn/ 输出文件夹。
+**learn/ 是审计跟踪** —— 记录学习了什么、验证了什么和修复了什么。
 
-## Chaining Patterns
+## 链式模式
 
 ```bash
-# Learn codebase, then security audit
+# 学习代码库，然后进行安全审计
 /autoresearch:learn --mode init
 /autoresearch:security
 
-# Learn changes, then predict issues
+# 学习变更，然后预测问题
 /autoresearch:learn --mode update
 /autoresearch:predict --scope src/**
 
-# Check health, update if stale
+# 检查健康，如果过时则更新
 /autoresearch:learn --mode check
-# If report says "Stale" →
+# 如果报告显示"Stale" →
 /autoresearch:learn --mode update
 
-# Learn then ship docs as PR
+# 学习然后将文档作为 PR 发布
 /autoresearch:learn --mode update
 /autoresearch:ship --type code-pr
 
-# Full quality pipeline
+# 完整质量流水线
 /autoresearch:learn --mode init
 /autoresearch:scenario --domain software
 /autoresearch:security

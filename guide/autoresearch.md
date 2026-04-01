@@ -1,59 +1,59 @@
-# /autoresearch — The Autonomous Loop
+# /autoresearch — 自主循环
 
-## What It Does
+## 功能说明
 
-`/autoresearch` is the core command. It runs an autonomous modify → verify → keep/discard loop indefinitely (or for N iterations when bounded). You give it a goal, a scope of files it can touch, a shell command that outputs a numeric metric, and an optional guard that must stay green. Claude then picks the highest-impact change it can make, commits it, measures the result, and either keeps the improvement or reverts the commit — repeating until the goal is met or iterations are exhausted. It learns from its own history: what worked in earlier iterations informs what it tries next. The result is compounding, documented progress with every change on a clean git branch you can inspect, cherry-pick, or roll back at any time.
+`/autoresearch` 是核心命令。它运行一个自主的"修改 → 验证 → 保留/丢弃"循环，可无限执行，也可在指定迭代次数后结束。你提供一个目标、一个允许修改的文件范围、一个输出数字指标的 Shell 命令，以及一个可选的守护命令（Guard）以保持绿灯。Claude 随后选择最高影响力的变更并提交，测量结果，然后保留改进或回滚提交——如此循环，直到目标达成或迭代次数耗尽。它从自身历史中学习：早期迭代中奏效的方法会指导后续尝试。最终产出是可累积的、有文档记录的进展，每次变更都在一个干净的 git 分支上，随时可查看、摘取或回滚。
 
 ---
 
-## Full Syntax
+## 完整语法
 
 ```
 /autoresearch
-Goal:       <what you want to improve>
-Scope:      <file globs Claude can modify>
-Metric:     <what number to track> (<direction>)
-Verify:     <shell command whose output contains the metric>
-Guard:      <optional command that must always pass>
-Iterations: <optional number — omit for unlimited>
+Goal:       <你想要改进的内容>
+Scope:      <Claude 可修改的文件 glob>
+Metric:     <要跟踪的数字> (<方向>)
+Verify:     <输出包含该指标的 Shell 命令>
+Guard:      <可选命令，必须始终通过>
+Iterations: <可选数字——省略则无限>
 ```
 
-All fields except `Goal` are optional when context is obvious, but providing all of them produces the most reliable runs.
+除 `Goal` 外，当上下文明确时其余字段均为可选，但提供所有字段能获得最可靠的运行结果。
 
-### Config Reference
+### 配置参考
 
-| Field | Required | Description |
+| 字段 | 是否必填 | 说明 |
 |-------|----------|-------------|
-| `Goal` | Yes | Plain-language description of the target. Include a concrete number when possible ("to 90%", "below 200KB"). |
-| `Scope` | Recommended | Glob patterns for files Claude may read and modify. Multiple globs separated by commas. Omit to allow full repo access. |
-| `Metric` | Recommended | The number being tracked. Append `(higher is better)` or `(lower is better)` to set direction. |
-| `Verify` | Recommended | Shell command whose stdout contains the metric value. Claude parses the number from output automatically. |
-| `Guard` | Optional | Shell command that must exit 0 after every kept change. Failures trigger rework before the change is accepted. |
-| `Iterations` | Optional | Integer. Omit for unlimited. Add when you want a time-boxed sprint or CI-safe run. |
+| `Goal` | 是 | 目标的自然语言描述。尽量包含具体数字（"达到 90%"、"低于 200KB"）。 |
+| `Scope` | 建议填写 | Claude 可读取和修改的文件 glob 模式，多个 glob 用逗号分隔。省略则允许访问整个仓库。 |
+| `Metric` | 建议填写 | 被跟踪的数字。附加 `(higher is better)` 或 `(lower is better)` 以设定方向。 |
+| `Verify` | 建议填写 | 标准输出中包含指标值的 Shell 命令。Claude 会自动从输出中解析数字。 |
+| `Guard` | 可选 | 每次保留变更后必须以 0 退出的 Shell 命令。失败则触发重做后再接受变更。 |
+| `Iterations` | 可选 | 整数。省略则无限。在需要限时冲刺或 CI 安全运行时添加。 |
 
 ---
 
-## What Happens During Each Iteration
+## 每次迭代的执行过程
 
-1. Claude reads the codebase, git history, and log of past iteration results
-2. Picks the highest-impact change based on what worked (and what failed) before
-3. Makes ONE atomic change — explainable in one sentence
-4. Commits it so rollback is clean
-5. Runs your `Verify` command and extracts the metric value
-6. Runs the `Guard` (if set)
-7. Decision:
-   - Metric improved + guard passed → **keep**
-   - Metric worse → `git revert` automatically
-   - Guard failed → rework the change (max 2 attempts), then discard if still failing
-8. Logs the result (delta, keep/discard, notes) and moves to the next iteration
+1. Claude 读取代码库、git 历史和历次迭代结果日志
+2. 根据之前成功（和失败）的经验，选择最高影响力的变更
+3. 做出一个原子性变更——可用一句话解释清楚
+4. 提交，确保回滚干净
+5. 运行你的 `Verify` 命令并提取指标值
+6. 运行 `Guard`（如已设置）
+7. 决策：
+   - 指标改善 + Guard 通过 → **保留**
+   - 指标变差 → 自动执行 `git revert`
+   - Guard 失败 → 重做变更（最多 2 次），若仍失败则丢弃
+8. 记录结果（增量、保留/丢弃、备注），进入下一次迭代
 
 ---
 
-## Examples
+## 示例
 
-### Software Engineering Examples
+### 软件工程示例
 
-#### Increase test coverage — unbounded
+#### 提升测试覆盖率——无界
 
 ```
 /autoresearch
@@ -63,11 +63,11 @@ Metric: coverage % (higher is better)
 Verify: npm test -- --coverage | grep "All files"
 ```
 
-Claude adds tests one at a time. Each iteration: write test → run coverage → keep if % went up → discard if not → repeat until 90% or stopped.
+Claude 逐一添加测试。每次迭代：编写测试 → 运行覆盖率检测 → 百分比上升则保留 → 否则丢弃 → 循环直到 90% 或被中止。
 
 ---
 
-#### Increase test coverage — bounded (20 iterations)
+#### 提升测试覆盖率——有界（20 次迭代）
 
 ```
 /autoresearch
@@ -78,11 +78,11 @@ Metric: coverage % (higher is better)
 Verify: npm test -- --coverage | grep "All files"
 ```
 
-Useful for a focused sprint or when you want a CI step that runs a fixed number of improvement cycles.
+适合专注冲刺，或需要在 CI 步骤中执行固定次数改进循环时使用。
 
 ---
 
-#### Reduce bundle size
+#### 减小包体积
 
 ```
 /autoresearch
@@ -94,11 +94,11 @@ Verify: npm run build 2>&1 | grep "First Load JS"
 Guard: npm test
 ```
 
-Claude tries tree-shaking unused imports, lazy-loading routes, replacing heavy libraries, code-splitting — one change per iteration. Guard ensures tests stay green throughout.
+Claude 尝试 tree-shaking 未使用的导入、懒加载路由、替换重型库、代码分割——每次迭代一个变更。Guard 确保整个过程中测试始终保持绿灯。
 
 ---
 
-#### Fix flaky tests
+#### 修复不稳定测试
 
 ```
 /autoresearch
@@ -109,11 +109,11 @@ Metric: failure count across 5 runs (lower is better)
 Verify: for i in {1..5}; do npm test 2>&1; done | grep -c "FAIL"
 ```
 
-Runs the full suite 5 times per iteration, counts failures. Claude targets the test with the highest flake rate each iteration.
+每次迭代运行完整测试套件 5 次并统计失败次数。Claude 每次迭代针对抖动率最高的测试进行修复。
 
 ---
 
-#### Performance optimization — API p95 latency
+#### 性能优化——API p95 延迟
 
 ```
 /autoresearch
@@ -124,11 +124,11 @@ Verify: npm run bench:api | grep "p95"
 Guard: npm test
 ```
 
-Unbounded — runs until p95 drops under 100ms. Add `Iterations: 10` for a 30-minute sprint.
+无界运行——直到 p95 降至 100ms 以下。添加 `Iterations: 10` 可进行 30 分钟的冲刺。
 
 ---
 
-#### Eliminate TypeScript `any` types
+#### 消除 TypeScript `any` 类型
 
 ```
 /autoresearch
@@ -140,11 +140,11 @@ Verify: grep -r ":\s*any" src/ --include="*.ts" | wc -l
 Guard: tsc --noEmit
 ```
 
-Claude replaces one `any` per iteration with a proper type. Guard ensures no new type errors are introduced while fixing existing ones.
+Claude 每次迭代将一个 `any` 替换为合适的类型。Guard 确保在修复现有问题的同时不引入新的类型错误。
 
 ---
 
-#### Reduce lines of code
+#### 减少代码行数
 
 ```
 /autoresearch
@@ -155,11 +155,11 @@ Metric: LOC count (lower is better)
 Verify: npm test && find src/services -name "*.ts" | xargs wc -l | tail -1
 ```
 
-The `Verify` command runs tests first — if tests fail, the output won't contain a clean LOC number, so Claude treats it as a guard failure. Elegant double-duty.
+`Verify` 命令先运行测试——如果测试失败，输出中不会包含干净的 LOC 数字，Claude 将其视为 Guard 失败。优雅的双重保障。
 
 ---
 
-#### Improve Lighthouse score
+#### 提升 Lighthouse 分数
 
 ```
 /autoresearch
@@ -170,13 +170,13 @@ Verify: npx lighthouse http://localhost:3000 --output=json --quiet | jq '.catego
 Guard: npx playwright test
 ```
 
-Claude iterates on image optimization, render-blocking resources, layout shifts, and font loading — keeping e2e tests passing via Guard.
+Claude 迭代优化图片、渲染阻塞资源、布局偏移和字体加载——通过 Guard 保持 e2e 测试通过。
 
 ---
 
-### Python Examples
+### Python 示例
 
-#### Increase pytest coverage
+#### 提升 pytest 覆盖率
 
 ```
 /autoresearch
@@ -187,11 +187,11 @@ Metric: coverage % (higher is better)
 Verify: pytest --cov=app --cov-report=term-missing 2>&1 | grep "TOTAL" | awk '{print $4}'
 ```
 
-Each iteration adds one test function. Claude prioritizes uncovered branches visible in `--cov-report=term-missing` output.
+每次迭代添加一个测试函数。Claude 优先针对 `--cov-report=term-missing` 输出中可见的未覆盖分支。
 
 ---
 
-#### Reduce Django N+1 queries
+#### 减少 Django N+1 查询
 
 ```
 /autoresearch
@@ -203,11 +203,11 @@ Verify: python manage.py test --settings=settings.test 2>&1 | grep "queries" | a
 Guard: pytest
 ```
 
-Claude adds `select_related`, `prefetch_related`, and query annotations — one queryset fix per iteration. Guard keeps all existing tests passing.
+Claude 添加 `select_related`、`prefetch_related` 和查询注解——每次迭代修复一个查询集。Guard 确保所有现有测试保持通过。
 
 ---
 
-#### FastAPI response time
+#### FastAPI 响应时间
 
 ```
 /autoresearch
@@ -219,13 +219,13 @@ Verify: python scripts/bench_api.py | grep "p95"
 Guard: pytest
 ```
 
-Targets slow endpoints with caching, async refactors, and DB query optimizations — one change per iteration, tests always protected.
+针对慢速端点进行缓存、异步重构和数据库查询优化——每次迭代一个变更，测试始终受到保护。
 
 ---
 
-### Go Examples
+### Go 示例
 
-#### Increase Go test coverage
+#### 提升 Go 测试覆盖率
 
 ```
 /autoresearch
@@ -236,11 +236,11 @@ Metric: coverage % (higher is better)
 Verify: go test ./... -coverprofile=cover.out && go tool cover -func=cover.out | grep "total:" | awk '{print $3}'
 ```
 
-Generates test cases for uncovered functions, one per iteration. The `coverprofile` approach gives Claude precise line-level data to target.
+为未覆盖的函数生成测试用例，每次迭代一个。`coverprofile` 方式为 Claude 提供精确的行级数据以进行针对性覆盖。
 
 ---
 
-#### Reduce Go binary size
+#### 减小 Go 二进制体积
 
 ```
 /autoresearch
@@ -252,11 +252,11 @@ Verify: go build -o /tmp/bench ./cmd/server && ls -la /tmp/bench | awk '{print $
 Guard: go test ./...
 ```
 
-Claude tries `-ldflags="-s -w"`, removing unused dependencies, dead code elimination — measuring each change against a fresh binary build.
+Claude 尝试 `-ldflags="-s -w"`、移除未使用的依赖、消除死代码——每次变更都通过新鲜的二进制构建来衡量。
 
 ---
 
-#### Go benchmark optimization
+#### Go 基准优化
 
 ```
 /autoresearch
@@ -268,13 +268,13 @@ Verify: go test -bench=BenchmarkParse -benchmem ./internal/parser/ | grep "Bench
 Guard: go test ./...
 ```
 
-Targets allocation reduction, interface avoidance, and buffer reuse in the hot path — each iteration a single micro-optimization.
+针对热路径中的内存分配减少、接口规避和缓冲区复用——每次迭代一个微优化。
 
 ---
 
-### Rust Examples
+### Rust 示例
 
-#### Increase Rust test coverage
+#### 提升 Rust 测试覆盖率
 
 ```
 /autoresearch
@@ -285,11 +285,11 @@ Metric: coverage % (higher is better)
 Verify: cargo tarpaulin --out Stdout 2>&1 | grep "coverage" | awk '{print $2}'
 ```
 
-Uses `cargo-tarpaulin` for line coverage. Claude adds `#[test]` functions targeting uncovered match arms and error paths first.
+使用 `cargo-tarpaulin` 进行行覆盖率检测。Claude 优先为未覆盖的 match 分支和错误路径添加 `#[test]` 函数。
 
 ---
 
-#### Reduce compile time
+#### 减少编译时间
 
 ```
 /autoresearch
@@ -301,11 +301,11 @@ Verify: cargo build --timings 2>&1 | grep "Finished" | awk '{print $2}'
 Guard: cargo test
 ```
 
-Claude targets large monolithic modules, unnecessary proc-macro dependencies, and feature flag bloat — splitting or removing one thing per iteration.
+Claude 针对大型单体模块、不必要的 proc-macro 依赖和 feature flag 膨胀进行拆分或移除——每次迭代处理一项。
 
 ---
 
-#### Criterion benchmark optimization
+#### Criterion 基准优化
 
 ```
 /autoresearch
@@ -317,13 +317,13 @@ Verify: cargo bench -- --output-format bencher 2>&1 | grep "bench:" | awk '{prin
 Guard: cargo test
 ```
 
-Criterion's statistical output gives Claude stable baselines to compare against. Each iteration targets one allocating path or clone call.
+Criterion 的统计输出为 Claude 提供稳定的基准进行比对。每次迭代针对一个分配路径或 clone 调用进行优化。
 
 ---
 
-### Non-Code Examples
+### 非代码示例
 
-#### Sales email optimization
+#### 销售邮件优化
 
 ```
 /autoresearch
@@ -334,11 +334,11 @@ Metric: readability score + personalization token count (higher is better)
 Verify: node scripts/score-email-template.js
 ```
 
-Claude iterates on subject lines, opening hooks, CTAs, and personalization variables — keeping changes that score higher on your custom scorer.
+Claude 迭代优化主题行、开场钩子、CTA 和个性化变量——保留在自定义评分器上得分更高的变更。
 
 ---
 
-#### SEO content optimization
+#### SEO 内容优化
 
 ```
 /autoresearch
@@ -348,11 +348,11 @@ Metric: SEO score from audit tool (higher is better)
 Verify: node scripts/seo-score.js --file content/blog/target-post.md
 ```
 
-Claude tweaks headings, keyword density, meta descriptions, and internal links — one change per iteration. Run unlimited overnight or add `Iterations: 25` for a focused session.
+Claude 调整标题、关键词密度、meta 描述和内部链接——每次迭代一个变更。可无限通宵运行，或添加 `Iterations: 25` 进行专注会话。
 
 ---
 
-#### Marketing landing page
+#### 营销落地页
 
 ```
 /autoresearch
@@ -363,11 +363,11 @@ Metric: readability_score * 0.7 + keyword_density_score * 0.3 (higher is better)
 Verify: node scripts/content-score.js content/landing-pages/ai-automation.md
 ```
 
-Composite metric lets you weight readability more than keyword density. Claude respects the weighting when deciding which changes to keep.
+复合指标允许你给可读性赋予更高权重。Claude 在决定保留哪些变更时会尊重这一权重设置。
 
 ---
 
-#### Job description clarity and inclusivity
+#### 职位描述清晰度与包容性
 
 ```
 /autoresearch
@@ -378,27 +378,27 @@ Metric: inclusivity score from textio-style checker (higher is better)
 Verify: node scripts/jd-inclusivity-score.js
 ```
 
-Each iteration targets one problematic phrase, gendered word, or vague requirement. Works on entire directories of JD files at once.
+每次迭代针对一个有问题的短语、带性别色彩的词汇或模糊要求进行修改。支持一次处理整个职位描述文件目录。
 
 ---
 
-## Guard Patterns
+## Guard 模式
 
-### How Guard Works
+### Guard 的工作原理
 
-The Guard is a shell command that must exit 0 after every change Claude wants to keep. It runs separately from `Verify`. `Verify` measures the metric you are optimizing. Guard protects something else — typically your test suite, type checker, or linter.
+Guard 是一个 Shell 命令，在 Claude 想要保留的每次变更后必须以 0 退出。它与 `Verify` 分开运行。`Verify` 测量你正在优化的指标；Guard 则保护其他方面——通常是你的测试套件、类型检查器或 Linter。
 
-**Recovery flow when guard fails:**
+**Guard 失败时的恢复流程：**
 
-1. Metric improves, but guard fails
-2. Claude reverts the change immediately (`git revert`)
-3. Reads guard output to understand what broke
-4. Reworks the optimization to avoid the regression (max 2 attempts)
-5. If both rework attempts fail → discard entirely and move to the next iteration
+1. 指标改善，但 Guard 失败
+2. Claude 立即回滚变更（`git revert`）
+3. 读取 Guard 输出以了解哪里出了问题
+4. 重做优化以避免回归（最多 2 次尝试）
+5. 如果两次重做均失败 → 完全丢弃，进入下一次迭代
 
-This means you never end an iteration with a broken guard. The loop is always in a working state.
+这意味着每次迭代结束时 Guard 绝不会处于失败状态。循环始终处于可工作状态。
 
-### Guard Example 1 — Bundle size without breaking tests
+### Guard 示例 1 — 减小包体积且不破坏测试
 
 ```
 /autoresearch
@@ -409,9 +409,9 @@ Verify: npm run build 2>&1 | grep "gzipped"
 Guard: npm test
 ```
 
-Claude can aggressively remove code to shrink the bundle — the guard catches any removals that break test assertions.
+Claude 可以激进地删除代码以缩小包体积——Guard 捕获任何破坏测试断言的删除操作。
 
-### Guard Example 2 — Performance without breaking types
+### Guard 示例 2 — 提升性能且不破坏类型
 
 ```
 /autoresearch
@@ -422,9 +422,9 @@ Verify: npm run bench | grep "p95"
 Guard: tsc --noEmit && npm test
 ```
 
-Chained guard: types must compile AND tests must pass. Either failure triggers rework.
+链式 Guard：类型必须编译通过，且测试必须通过。任一失败都会触发重做。
 
-### Guard Example 3 — Lighthouse without breaking e2e
+### Guard 示例 3 — 提升 Lighthouse 分数且不破坏 e2e
 
 ```
 /autoresearch
@@ -435,77 +435,77 @@ Verify: npx lighthouse http://localhost:3000 --output=json --quiet | jq '.catego
 Guard: npx playwright test
 ```
 
-Playwright e2e tests catch visual regressions and interaction breaks that unit tests would miss — essential when touching layout and rendering code.
+Playwright e2e 测试能捕获单元测试会遗漏的视觉回归和交互问题——在修改布局和渲染代码时尤为重要。
 
 ---
 
-## Bounded vs Unbounded
+## 有界 vs 无界
 
-| | Bounded (`Iterations: N`) | Unbounded (no `Iterations`) |
+| | 有界（`Iterations: N`） | 无界（不填 `Iterations`） |
 |---|---|---|
-| **Stops when** | N iterations complete | Goal is met (or you interrupt) |
-| **Best for** | Time-boxed sprints, CI jobs, fixed budgets | Overnight runs, maximize improvement |
-| **Predictability** | Exact runtime estimate | Open-ended |
-| **CI usage** | Yes — safe to put in pipeline | Only with external timeout |
-| **Typical N values** | 10 (quick), 20 (standard), 50 (deep) | n/a |
-| **Risk** | May not reach goal | May run indefinitely |
+| **停止时机** | N 次迭代完成后 | 目标达成（或被中断） |
+| **适合场景** | 限时冲刺、CI 任务、固定预算 | 通宵运行、最大化改进 |
+| **可预测性** | 可精确估计运行时间 | 开放式 |
+| **CI 使用** | 是——可放入流水线 | 仅在有外部超时的情况下 |
+| **典型 N 值** | 10（快速）、20（标准）、50（深度） | 不适用 |
+| **风险** | 可能未达到目标 | 可能无限运行 |
 
-**Guideline:** Use bounded when you need to ship today or are running in CI. Use unbounded when you want maximum improvement and are comfortable running overnight.
+**使用建议：** 需要今天发布或在 CI 中运行时使用有界模式。需要最大化改进且可以通宵运行时使用无界模式。
 
 ---
 
-## When to Use /autoresearch vs Other Commands
+## 何时使用 /autoresearch 而非其他命令
 
-| Situation | Command |
+| 场景 | 命令 |
 |-----------|---------|
-| You have a measurable metric to improve | `/autoresearch` |
-| You don't know what metric to use | `/autoresearch:plan` |
-| Tests are failing, types are broken, lint is red | `/autoresearch:fix` |
-| You suspect bugs but don't know where | `/autoresearch:debug` |
-| Pre-release security review | `/autoresearch:security` |
-| Ready to ship a PR or deployment | `/autoresearch:ship` |
-| Want to explore edge cases before building | `/autoresearch:scenario` |
-| Want expert opinions before starting | `/autoresearch:predict` |
-| Optimize without breaking existing tests | `/autoresearch` with `Guard: npm test` |
+| 有可量化指标需要改进 | `/autoresearch` |
+| 不知道用哪个指标 | `/autoresearch:plan` |
+| 测试失败、类型报错、Lint 飘红 | `/autoresearch:fix` |
+| 怀疑有 Bug 但不知道在哪里 | `/autoresearch:debug` |
+| 发布前的安全审查 | `/autoresearch:security` |
+| 准备提交 PR 或部署 | `/autoresearch:ship` |
+| 构建前想探索边界情况 | `/autoresearch:scenario` |
+| 开始前想征询专家意见 | `/autoresearch:predict` |
+| 优化的同时不破坏现有测试 | `/autoresearch` 配合 `Guard: npm test` |
 
 ---
 
-## Tips and Anti-Patterns
+## 技巧与反模式
 
-### Tips
+### 技巧
 
-**Write a tight Verify command.** The command should output exactly one number (or a line containing one number). Noisy output is fine — Claude parses it — but ambiguous output with multiple numbers causes misreadings. Use `grep`, `awk`, or `jq` to isolate the value.
+**写一个精准的 Verify 命令。** 命令应输出恰好一个数字（或包含一个数字的行）。有噪声的输出没关系——Claude 会解析——但含有多个数字的模糊输出会导致读取错误。使用 `grep`、`awk` 或 `jq` 来隔离数值。
 
-**Start with a baseline.** Run your `Verify` command manually before starting the loop. Know your starting number. It gives Claude a reference and lets you sanity-check the first iteration result.
+**从基准开始。** 在启动循环前先手动运行你的 `Verify` 命令，了解起点数字。这为 Claude 提供参考，也让你能对第一次迭代结果进行完整性检查。
 
-**Use Guard liberally.** If you are optimizing anything other than test pass/fail rate, add `Guard: npm test`. The cost is one extra test run per iteration. The benefit is a loop that never regresses.
+**大胆使用 Guard。** 如果你在优化除测试通过率以外的任何指标，添加 `Guard: npm test`。代价是每次迭代多一次测试运行；收益是循环永不回归。
 
-**Bounded first, unbounded after.** Run `Iterations: 10` to see how the loop behaves on your codebase — what changes Claude picks, how large the deltas are. If it looks good, remove the limit.
+**先有界，后无界。** 先运行 `Iterations: 10` 观察循环在你的代码库上的表现——Claude 选择什么变更、增量有多大。如果看起来不错，再去掉限制。
 
-**Scope tightly.** A narrow scope (e.g., `src/api/**/*.ts`) gives Claude clearer constraints than `src/**`. Broader scopes are fine for unbounded overnight runs but can lead to surprising changes in bounded sprints.
+**紧缩范围。** 窄范围（如 `src/api/**/*.ts`）比 `src/**` 给 Claude 更清晰的约束。广范围适合通宵无界运行，但在有界冲刺中可能导致意外变更。
 
-**Commit history is the output.** Every kept change is a commit. After a run, `git log` shows exactly what changed and why. `git revert <hash>` undoes any single change cleanly.
+**提交历史就是输出。** 每个保留的变更都是一次提交。运行结束后，`git log` 精确展示变更内容和原因。`git revert <hash>` 可干净地撤销任意单次变更。
 
-### Anti-Patterns
+### 反模式
 
-**Don't set a Verify that can't parse to a number.** If `npm run build` exits non-zero on errors and you pipe it with `grep`, a build failure produces no output — Claude stalls. Add `2>&1` and test the command standalone first.
+**不要设置无法解析为数字的 Verify 命令。** 如果 `npm run build` 在出错时以非零退出，通过 `grep` 管道时构建失败会产生无输出——Claude 会陷入停滞。添加 `2>&1` 并先单独测试命令。
 
-**Don't use a Guard that takes 10+ minutes.** If your full e2e suite takes 15 minutes, use a fast smoke test as Guard and run the full suite separately. A slow guard makes each iteration prohibitively expensive.
+**不要使用耗时超过 10 分钟的 Guard。** 如果完整 e2e 套件需要 15 分钟，使用快速冒烟测试作为 Guard，将完整套件单独运行。Guard 过慢会使每次迭代代价极高。
 
-**Don't omit Metric direction.** Without `(higher is better)` or `(lower is better)`, Claude guesses. Always be explicit.
+**不要省略 Metric 方向。** 没有 `(higher is better)` 或 `(lower is better)`，Claude 只能猜测。请务必明确指定。
 
-**Don't set conflicting Goal and Metric.** If Goal says "increase coverage" but Metric says "lower is better", Claude will optimize in the wrong direction. Keep them consistent.
+**不要设置相互矛盾的 Goal 和 Metric。** 如果 Goal 说"提升覆盖率"但 Metric 说"越低越好"，Claude 会朝错误方向优化。保持两者一致。
 
-**Don't run unbounded in CI without a timeout.** Wrap with a CI timeout or use `Iterations: N`. Unbounded loops in CI pipelines can run until the job limit is hit.
+**不要在没有超时的情况下在 CI 中运行无界模式。** 用 CI 超时包裹，或使用 `Iterations: N`。CI 流水线中的无界循环可能一直运行到任务时限。
 
-**Don't use a Verify that modifies state.** If your benchmark script writes to a database or sends HTTP requests to production, each iteration has side effects. Use isolated bench environments or mocked data.
+**不要使用会修改状态的 Verify 命令。** 如果基准脚本向数据库写入数据或向生产环境发送 HTTP 请求，每次迭代都会产生副作用。请使用隔离的基准环境或模拟数据。
 
 ---
 
-## Related Guides
+## 相关指南
 
-- [/autoresearch:plan](autoresearch-plan.md) — when you need help choosing Goal, Scope, and Metric
-- [/autoresearch:fix](autoresearch-fix.md) — when errors need fixing before you can optimize
-- [Chains & Combinations](chains-and-combinations.md) — combining `/autoresearch` with debug, security, ship
-- [Advanced Patterns](advanced-patterns.md) — custom verification scripts, MCP integration, CI/CD
-- [Examples by Domain](examples-by-domain.md) — full examples across software, marketing, DevOps, ML, HR
+- [/autoresearch:plan](autoresearch-plan.md) — 需要帮助选择 Goal、Scope 和 Metric 时
+- [/autoresearch:fix](autoresearch-fix.md) — 需要先修复错误才能开始优化时
+- [命令链与组合](chains-and-combinations.md) — 将 `/autoresearch` 与 debug、security、ship 结合使用
+- [高级模式](advanced-patterns.md) — 自定义验证脚本、MCP 集成、CI/CD
+- [按领域分类的示例](examples-by-domain.md) — 覆盖软件、营销、DevOps、ML、HR 的完整示例

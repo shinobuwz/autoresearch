@@ -1,35 +1,35 @@
 ---
 name: autoresearch:reason
-description: Isolated multi-agent adversarial refinement — generate, critique, synthesize, and judge outputs through repeated rounds until convergence. Produces a lineage of evolving candidates with documented decision rationale. Zero external dependencies.
+description: 隔离式多智能体对抗性精炼 —— 通过反复轮次生成、批判、综合并盲判输出直至收敛。形成带决策依据的演化候选方案谱系。零外部依赖。
 argument-hint: "[task/question] [--domain <domain>] [--mode convergent|creative|debate] [--judges N] [--iterations N] [--convergence N] [--chain debug|plan|fix|scenario|predict|ship|learn]"
 ---
 
-EXECUTE IMMEDIATELY — do not deliberate, do not ask clarifying questions before reading the protocol.
+立即执行 —— 在读取协议之前不要犹豫，不要询问澄清问题。
 
-## Argument Parsing (do this FIRST)
+## 参数解析（最先执行）
 
-Extract these from $ARGUMENTS — the user may provide extensive context alongside flags. Ignore prose and extract ONLY flags/config:
+从 $ARGUMENTS 中提取以下内容 —— 用户可能在标志旁提供大量上下文。忽略散文，仅提取标志/配置：
 
-- `--domain <domain>` or `Domain:` — subject domain (software, product, security, research, content, etc.)
-- `--mode <mode>` or `Mode:` — convergent (default), creative, debate
-- `--judges N` or `Judges:` — number of blind judges (3 default, 5 thorough, 7 deep)
-- `--iterations N` or `Iterations:` — bounded mode: run exactly N refinement rounds then stop
-- `--convergence N` or `Convergence:` — stop when winner repeats N times (default: 3)
-- `--chain <targets>` or `Chain:` — comma-separated tools to chain after convergence
-- `--judge-personas <list>` — custom judge persona overrides
-- `--no-synthesis` — skip synthesis phase, pure debate only
-- `--temperature <value>` — generation temperature hint
+- `--domain <domain>` 或 `Domain:` —— 主题领域（software, product, security, research, content 等）
+- `--mode <mode>` 或 `Mode:` —— convergent（默认）、creative、debate
+- `--judges N` 或 `Judges:` —— 盲判法官数量（默认 3，深度 5，精深 7）
+- `--iterations N` 或 `Iterations:` —— 有界模式：恰好运行 N 轮精炼后停止
+- `--convergence N` 或 `Convergence:` —— 赢家重复 N 次时停止（默认：3）
+- `--chain <targets>` 或 `Chain:` —— 收敛后链接的逗号分隔工具
+- `--judge-personas <list>` —— 自定义法官角色覆盖
+- `--no-synthesis` —— 跳过综合阶段，仅纯辩论
+- `--temperature <value>` —— 生成温度提示
 
-If `Iterations: N` or `--iterations N` is found, set `max_iterations = N`. Track `current_iteration` starting at 0. After iteration N, print final summary and STOP.
+若找到 `Iterations: N` 或 `--iterations N`，设置 `max_iterations = N`，从 0 开始追踪 `current_iteration`，到达迭代 N 后打印最终摘要并停止。
 
-All remaining text not matching flags is the task/question description.
+所有不匹配标志的剩余文本即为任务/问题描述。
 
-## Execution
+## 执行
 
-1. Read the reason workflow: `.claude/skills/autoresearch/references/reason-workflow.md`
-2. If task, domain, or mode is missing — use `AskUserQuestion` with batched questions per reason-workflow.md
-3. Execute the multi-phase reason workflow
-4. If bounded: after each iteration, check `current_iteration < max_iterations`. If not, STOP and print summary.
-5. If `--chain` is set, hand off to each chained command sequentially
+1. 读取推理工作流：`.claude/skills/autoresearch/references/reason-workflow.md`
+2. 若缺少 task、domain 或 mode —— 按 reason-workflow.md 使用 `AskUserQuestion` 批量提问
+3. 执行多阶段推理工作流
+4. 若有界：每次迭代后检查 `current_iteration < max_iterations`，若不满足则停止并打印摘要。
+5. 若设置了 `--chain`，依次移交给每个链接命令
 
-Stream all output live — never run in background.
+实时流式输出所有内容 —— 不要在后台运行。

@@ -1,392 +1,392 @@
-# Reason Workflow — /autoresearch:reason
+# Reason 工作流 — /autoresearch:reason
 
-Isolated multi-agent adversarial refinement for subjective domains. Generates, critiques, synthesizes, and judges outputs through repeated rounds until convergence — producing a lineage of evolving candidates with documented decision rationale.
+隔离式多智能体对抗性精炼，适用于主观领域。通过反复轮次对输出进行生成、批判、综合与评判，直至收敛——产生一系列有文档化决策依据的候选版本演进谱系。
 
-**Core idea:** Generate-A → Critic attacks A → Generate-B from task+A+critique → Synthesize-AB → Blind judge panel picks winner → winner becomes new A → repeat until convergence. Every agent is cold-start fresh with no shared session — prevents sycophancy. Judges receive randomized candidate labels and must compare, not praise.
+**核心思路：** 生成-A → 批评者攻击 A → 基于任务+A+批评生成-B → 综合 AB → 盲评小组选出赢家 → 赢家成为新的 A → 重复，直至收敛。每个智能体均以冷启动方式独立运行，无共享会话——防止顺从性偏见。评判者收到随机化的候选标签，必须进行比较评估而非单独称赞。
 
-## Trigger
+## 触发条件
 
-- User invokes `/autoresearch:reason`
-- User says "reason through this", "adversarial refinement", "debate and converge", "iterative argument", "multi-agent critique", "blind judging"
-- User wants subjective quality improvement with documented rationale (architecture proposals, argument quality, content polish, design decisions, research hypotheses)
-- Chained from another autoresearch tool via `--chain reason`
+- 用户调用 `/autoresearch:reason`
+- 用户说"对此进行推理"、"对抗性精炼"、"辩论并收敛"、"迭代论证"、"多智能体批评"、"盲评"
+- 用户希望对主观质量进行有文档化依据的改进（架构提案、论证质量、内容打磨、设计决策、研究假设）
+- 通过 `--chain reason` 从其他 autoresearch 工具链接而来
 
-## Loop Support
+## 循环支持
 
 ```
-# Unlimited — keep refining until convergence or interrupted
+# 无限制 — 持续精炼直至收敛或被中断
 /autoresearch:reason
 
-# Bounded — exactly N refinement rounds
+# 有界 — 恰好执行 N 轮精炼
 /autoresearch:reason
 Iterations: 10
 
-# With task
+# 带任务的调用
 /autoresearch:reason
-Task: Should we use event sourcing for our order management system?
+Task: 我们是否应该为订单管理系统使用事件溯源？
 Domain: software
 ```
 
-## PREREQUISITE: Interactive Setup (when invoked without full context)
+## 前提条件：交互式设置（在没有完整上下文时调用）
 
-**CRITICAL — BLOCKING PREREQUISITE:** If `/autoresearch:reason` is invoked without task, domain, and mode all provided, you MUST use `AskUserQuestion` to gather context BEFORE proceeding to Phase 1. DO NOT skip this step.
+**关键 — 阻塞性前提条件：** 如果调用 `/autoresearch:reason` 时未提供任务、领域和模式全部三项，则在进入阶段 1 之前，**必须**使用 `AskUserQuestion` 收集上下文。**不得跳过此步骤。**
 
-**TOOL AVAILABILITY:** `AskUserQuestion` may be a deferred tool. If calling it fails, use `ToolSearch` to fetch the schema first, then retry.
+**工具可用性：** `AskUserQuestion` 可能是延迟加载工具。如果调用失败，请先用 `ToolSearch` 获取 schema，再重试。
 
-**Adaptive question selection rules:**
-- No input at all → ask all 5 questions
-- Task provided but no domain → ask questions 2, 3, 4, 5
-- Task + domain provided but no convergence/mode → ask questions 3, 4, 5
-- Task + domain + mode + convergence all provided → skip setup entirely
+**自适应问题选择规则：**
+- 完全没有输入 → 提问全部 5 个问题
+- 提供了任务但没有领域 → 提问第 2、3、4、5 个问题
+- 提供了任务 + 领域但没有收敛/模式 → 提问第 3、4、5 个问题
+- 任务 + 领域 + 模式 + 收敛全部提供 → 完全跳过设置
 
-Batch ALL selected questions into a SINGLE `AskUserQuestion` call:
+将所有选定问题批量放入**一次** `AskUserQuestion` 调用中：
 
-| # | Header | Question | When to Ask | Options |
-|---|--------|----------|-------------|---------|
-| 1 | `Task` | "What should be reasoned about? (a question, proposal, design, argument, or claim)" | If no task provided | Open text |
-| 2 | `Domain` | "What domain is this in?" | If no `--domain` | "Software architecture", "Product strategy", "Business decision", "Security approach", "Research hypothesis", "Content/writing", "Other" |
-| 3 | `Mode` | "What refinement mode?" | If no `--mode` | "Convergent (default) — stop when winner repeats N times", "Creative — keep exploring, never auto-stop", "Debate — pure argument quality, no synthesis" |
-| 4 | `Judges` | "How many blind judges?" | If no `--judges` | "3 judges (default)", "5 judges (thorough)", "7 judges (deep)" |
-| 5 | `Chain` | "Chain to another tool after convergence?" | If no `--chain` | "debug", "plan", "fix", "scenario", "predict", "ship", "learn", "No chain — report only" |
+| # | 标题 | 问题 | 何时提问 | 选项 |
+|---|------|------|----------|------|
+| 1 | `Task` | "需要推理什么？（一个问题、提案、设计、论点或主张）" | 未提供任务时 | 开放文本 |
+| 2 | `Domain` | "这属于哪个领域？" | 未提供 `--domain` 时 | "软件架构"、"产品策略"、"商业决策"、"安全方案"、"研究假设"、"内容/写作"、"其他" |
+| 3 | `Mode` | "采用哪种精炼模式？" | 未提供 `--mode` 时 | "收敛模式（默认）— 赢家连续赢 N 次时停止"、"创意模式 — 持续探索，从不自动停止"、"辩论模式 — 纯论证质量，不做综合" |
+| 4 | `Judges` | "需要多少位盲评人？" | 未提供 `--judges` 时 | "3 位评判者（默认）"、"5 位评判者（全面）"、"7 位评判者（深度）" |
+| 5 | `Chain` | "收敛后链接到其他工具？" | 未提供 `--chain` 时 | "debug"、"plan"、"fix"、"scenario"、"predict"、"ship"、"learn"、"不链接 — 仅报告" |
 
-**Skip setup entirely when:** Task + Domain + Mode all provided inline or via flags. Proceed to Phase 1.
+**完全跳过设置的条件：** 任务 + 领域 + 模式均通过内联方式或标志提供。直接进入阶段 1。
 
-## Inline Context Parsing
+## 内联上下文解析
 
-Parse in this order (flags take precedence):
+按以下顺序解析（标志优先）：
 
-1. **Flags first:** `--iterations`, `--judges`, `--convergence`, `--mode`, `--domain`, `--chain`, `--judge-personas`, `--no-synthesis`, `--temperature`
-2. **YAML config block:** `Task:`, `Domain:`, `Mode:`, `Iterations:`, `Judges:`, `Chain:`, `Convergence:`
-3. **Remaining text:** treat as the task description if not matched to a flag
+1. **标志优先：** `--iterations`、`--judges`、`--convergence`、`--mode`、`--domain`、`--chain`、`--judge-personas`、`--no-synthesis`、`--temperature`
+2. **YAML 配置块：** `Task:`、`Domain:`、`Mode:`、`Iterations:`、`Judges:`、`Chain:`、`Convergence:`
+3. **剩余文本：** 如果未匹配到标志，则视为任务描述
 
-## Architecture
+## 架构
 
 ```
 /autoresearch:reason
-  ├── Phase 1: Setup — Interactive gate + config validation
-  ├── Phase 2: Generate-A — Author-A produces first candidate
-  ├── Phase 3: Critic — Adversarial attack on A (forced weaknesses)
-  ├── Phase 4: Generate-B — Author-B sees task+A+critique, produces B
-  ├── Phase 5: Synthesize-AB — Synthesizer produces AB from task+A+B
-  ├── Phase 6: Judge Panel — N blind judges pick winner (randomized labels)
-  ├── Phase 7: Convergence Check — stop if incumbent wins N consecutive rounds
-  └── Phase 8: Handoff — write lineage files, optional --chain
+  ├── 阶段 1：设置 — 交互式门控 + 配置验证
+  ├── 阶段 2：生成-A — 作者-A 产生第一个候选
+  ├── 阶段 3：批评者 — 对 A 进行对抗性攻击（强制找出弱点）
+  ├── 阶段 4：生成-B — 作者-B 看到任务+A+批评后产生 B
+  ├── 阶段 5：综合-AB — 综合者基于任务+A+B 产生 AB
+  ├── 阶段 6：评判小组 — N 位盲评人选出赢家（随机标签）
+  ├── 阶段 7：收敛检查 — 若现任赢家连续赢 N 轮则停止
+  └── 阶段 8：交接 — 写出谱系文件，可选 --chain
 ```
 
-## Phase 1: Setup — Configuration
+## 阶段 1：设置 — 配置
 
-**STOP: Have you completed the Interactive Setup above?** Complete `AskUserQuestion` before entering this phase.
+**停止：已完成上方的交互式设置了吗？** 在进入此阶段之前，请完成 `AskUserQuestion`。
 
-Parse and validate:
-- `--iterations N`: bounded mode — run exactly N rounds then stop (overrides convergence)
-- `--judges N`: judge count. Default: 3. Range: 3-7. Odd numbers preferred (majority vote)
-- `--convergence N`: consecutive rounds incumbent must win to stop. Default: 3. Range: 2-5
-- `--mode`: convergent (default) | creative | debate
-  - `convergent`: stop when incumbent wins `--convergence` consecutive rounds
-  - `creative`: never auto-stop — generate diverse candidates, no convergence gate
-  - `debate`: no synthesis step, judges evaluate A vs B directly
-- `--domain`: shapes judge persona expertise (software, product, business, security, research, content)
-- `--chain`: validate targets. Supports comma-separated multi-chain. Known targets: debug, plan, fix, security, scenario, predict, ship, learn
-- `--no-synthesis`: skip Phase 5, judge A vs B only (equivalent to `--mode debate`)
-- `--judge-personas <list>`: override default judge personas with custom list
+解析并验证：
+- `--iterations N`：有界模式 — 恰好运行 N 轮后停止（覆盖收敛设置）
+- `--judges N`：评判者数量。默认：3。范围：3-7。奇数优先（保证多数票）
+- `--convergence N`：现任赢家需连续赢的轮数。默认：3。范围：2-5
+- `--mode`：convergent（默认）| creative | debate
+  - `convergent`：现任赢家连赢 `--convergence` 轮后停止
+  - `creative`：从不自动停止 — 生成多样化候选，无收敛门控
+  - `debate`：无综合步骤，评判者直接评估 A 与 B
+- `--domain`：影响评判者角色专业背景（software、product、business、security、research、content）
+- `--chain`：验证目标。支持逗号分隔的多链接。已知目标：debug、plan、fix、security、scenario、predict、ship、learn
+- `--no-synthesis`：跳过阶段 5，仅评判 A 与 B（等同于 `--mode debate`）
+- `--judge-personas <list>`：用自定义列表覆盖默认评判者角色
 
-Create output directory: `reason/{YYMMDD}-{HHMM}-{slug}/`
+创建输出目录：`reason/{YYMMDD}-{HHMM}-{slug}/`
 
-Initialize state:
+初始化状态：
 ```
-incumbent = null   (no winner yet — first round has no incumbent)
+incumbent = null   （还没有赢家 — 第一轮没有现任）
 round = 0
 consecutive_wins = 0
 lineage = []
 ```
 
-**Output:** `✓ Phase 1: Setup — task defined, [N] judges, convergence=[K], mode=[mode]`
+**输出：** `✓ 阶段 1：设置 — 任务已定义，[N] 位评判者，收敛=[K]，模式=[mode]`
 
-## Phase 2: Generate-A — First Candidate
+## 阶段 2：生成-A — 第一个候选
 
-### Round 1 (no incumbent)
+### 第 1 轮（无现任）
 
-Author-A receives **only** the task. No prior candidates. No history. Cold-start context.
+作者-A **仅**接收任务。无先前候选，无历史记录。冷启动上下文。
 
-**Author-A prompt template:**
-
-```
-Task: {task_description}
-Domain: {domain}
-
-Produce a high-quality response to this task. Be thorough, concrete, and well-reasoned.
-Do NOT hold back — this is your best attempt.
-
-CONSTRAINTS:
-- No hedging language ("perhaps", "maybe", "it depends") unless genuinely uncertain
-- Every claim must be supported by reasoning or evidence
-- If this is a design/architecture task: specify components, interfaces, and tradeoffs explicitly
-- If this is an argument/decision task: state your position clearly, then defend it
-- Length: appropriate for depth of task — not artificially long or short
-```
-
-**Round 2+ (incumbent exists)**
-
-Author-A receives the current incumbent (the winner of the previous round). Author-A's role is to BUILD ON and IMPROVE the incumbent, not reproduce it.
+**作者-A 提示模板：**
 
 ```
 Task: {task_description}
 Domain: {domain}
-Current best candidate (do not reproduce verbatim — build on it):
+
+对这个任务产生高质量的回应。要全面、具体、论证有力。
+不要保留 — 这是你最好的尝试。
+
+约束条件：
+- 除非真正不确定，否则不使用模糊表达（"也许"、"可能"、"视情况"）
+- 每个主张必须有推理或证据支撑
+- 如果是设计/架构任务：明确指定组件、接口和权衡
+- 如果是论证/决策任务：清晰陈述立场，然后捍卫它
+- 长度：与任务深度相匹配 — 不人为过长或过短
+```
+
+**第 2 轮及以后（存在现任）**
+
+作者-A 接收当前现任（上一轮的赢家）。作者-A 的角色是在现任基础上**构建和改进**，而不是复制。
+
+```
+Task: {task_description}
+Domain: {domain}
+当前最佳候选（不要逐字复制 — 在其基础上构建）：
 
 ---
 {incumbent_text}
 ---
 
-Your role: Improve this candidate. Identify its weaknesses (from prior critique context if relevant)
-and produce a version that addresses them. You may restructure, extend, prune, or reframe.
-Do NOT simply paraphrase. Produce a genuinely better version.
+你的角色：改进这个候选。找出其弱点（如有相关批评上下文）
+并产生能解决这些弱点的版本。你可以重组、扩展、精简或重构。
+不要简单地换个说法。产生一个真正更好的版本。
 ```
 
-**Output:** `✓ Phase 2: Generate-A — candidate A produced ([word_count] words)`
+**输出：** `✓ 阶段 2：生成-A — 候选 A 已产生（[word_count] 词）`
 
-## Phase 3: Critic — Adversarial Attack
+## 阶段 3：批评者 — 对抗性攻击
 
-The Critic receives **only** candidate A. No task description to prevent task-anchoring. No incumbent history. Cold-start context.
+批评者**仅**接收候选 A。不提供任务描述以防止任务锚定。无现任历史。冷启动上下文。
 
-**Context isolation invariant:** Critic MUST NOT see previous rounds, Author-B's outputs, or judge transcripts. Fresh context only.
+**上下文隔离不变量：** 批评者**不得**看到前几轮、作者-B 的输出或评判记录。仅限全新上下文。
 
-**Critic prompt template:**
+**批评者提示模板：**
 
 ```
-You are an adversarial critic. Your job is to ATTACK the following candidate ruthlessly.
+你是一个对抗性批评者。你的任务是无情地攻击以下候选。
 
-Candidate:
+候选：
 ---
 {candidate_A}
 ---
 
-RULES:
-1. Find MINIMUM 3 distinct weaknesses (more is better)
-2. Each weakness must be SPECIFIC — quote or reference the exact claim, section, or reasoning you're attacking
-3. Weaknesses must be SUBSTANTIVE — not stylistic nitpicks unless the style undermines comprehension
-4. Do NOT offer fixes — only attack. The Author-B role will respond to your critique
-5. Rate each weakness by impact: FATAL (invalidates the argument), MAJOR (significant gap), MINOR (improvable)
-6. End with a one-line "Verdict" sentence summarizing the weakest point overall
+规则：
+1. 找出最少 3 个不同的弱点（越多越好）
+2. 每个弱点必须是具体的 — 引用或指出你攻击的确切主张、章节或推理
+3. 弱点必须实质性 — 不是风格上的吹毛求疵，除非风格损害了理解
+4. 不要提供修复方案 — 只攻击。作者-B 的角色是回应你的批评
+5. 按影响程度评级每个弱点：FATAL（使论点无效）、MAJOR（重大缺口）、MINOR（可改进）
+6. 最后用一句话"判决"总结整体最薄弱的点
 
-Output format:
-WEAKNESS-1 [FATAL|MAJOR|MINOR]: {specific claim or section} — {critique}
+输出格式：
+WEAKNESS-1 [FATAL|MAJOR|MINOR]: {具体主张或章节} — {批评}
 WEAKNESS-2 [FATAL|MAJOR|MINOR]: ...
 ...
 WEAKNESS-N [FATAL|MAJOR|MINOR]: ...
-VERDICT: {one-line summary of the most critical weakness}
+VERDICT: {一句话总结最关键的弱点}
 ```
 
-**Output:** `✓ Phase 3: Critic — [N] weaknesses found ([fatal], [major], [minor])`
+**输出：** `✓ 阶段 3：批评者 — 发现 [N] 个弱点（[fatal]，[major]，[minor]）`
 
-## Phase 4: Generate-B — Challenger Candidate
+## 阶段 4：生成-B — 挑战者候选
 
-Author-B receives the task AND candidate A AND the critique. Author-B's role is to produce a BETTER candidate by learning from the critique without being told what the "right answer" is.
+作者-B 接收任务、候选 A 以及批评。作者-B 的角色是通过学习批评来产生**更好的**候选，而不被告知"正确答案"是什么。
 
-**Context isolation invariant:** Author-B does NOT see prior rounds. Fresh context with task + A + critique only.
+**上下文隔离不变量：** 作者-B **不**看到之前的轮次。仅持有任务 + A + 批评的全新上下文。
 
-**Author-B prompt template:**
+**作者-B 提示模板：**
 
 ```
 Task: {task_description}
 Domain: {domain}
 
-Here is a previous attempt at this task:
+以下是对这个任务的前一次尝试：
 ---
-CANDIDATE A:
+候选 A：
 {candidate_A}
 ---
 
-Here is an adversarial critique of Candidate A:
+以下是对候选 A 的对抗性批评：
 ---
-CRITIQUE:
+批评：
 {critique}
 ---
 
-Your role: Produce a BETTER candidate (Candidate B) that addresses the critique's weaknesses
-while preserving what Candidate A did well.
+你的角色：产生一个更好的候选（候选 B），解决批评中的弱点，
+同时保留候选 A 做得好的地方。
 
-CONSTRAINTS:
-- Address at least the FATAL and MAJOR weaknesses from the critique
-- Do NOT simply patch A — rethink structure and reasoning where the critique reveals deeper issues
-- Do NOT reference the critique explicitly ("as the critique noted...") — integrate the improvements naturally
-- Do NOT reproduce A verbatim — your candidate must be substantively different
-- Every claim must be supported by reasoning or evidence
-- Avoid over-correcting: if a MINOR weakness was stylistic, don't restructure the entire response for it
+约束条件：
+- 至少解决批评中的 FATAL 和 MAJOR 弱点
+- 不要简单地修补 A — 在批评揭示了更深层问题的地方重新思考结构和推理
+- 不要明确引用批评（"正如批评所指出的..."）— 自然地整合改进
+- 不要逐字复制 A — 你的候选必须有实质性的不同
+- 每个主张必须有推理或证据支撑
+- 避免过度修正：如果一个 MINOR 弱点只是风格性的，不要因此重组整个回应
 ```
 
-**Output:** `✓ Phase 4: Generate-B — candidate B produced ([word_count] words)`
+**输出：** `✓ 阶段 4：生成-B — 候选 B 已产生（[word_count] 词）`
 
-## Phase 5: Synthesize-AB — Composite Candidate
+## 阶段 5：综合-AB — 合成候选
 
-The Synthesizer receives the task AND both A and B. It produces a third candidate (AB) that is BETTER than either by combining the best elements of both.
+综合者接收任务以及 A 和 B 两个候选。它产生第三个候选（AB），通过结合两者的最佳元素使其优于任何一个。
 
-**This phase is skipped when:** `--mode debate` or `--no-synthesis` flag.
+**本阶段在以下情况跳过：** `--mode debate` 或 `--no-synthesis` 标志。
 
-**Context isolation invariant:** Synthesizer MUST NOT see the critique or judge history. Receives task + A + B only.
+**上下文隔离不变量：** 综合者**不得**看到批评或评判历史。仅接收任务 + A + B。
 
-**Synthesizer prompt template:**
+**综合者提示模板：**
 
 ```
 Task: {task_description}
 Domain: {domain}
 
-You have two candidate responses to this task:
+你有两个关于这个任务的候选回应：
 ---
-CANDIDATE A:
+候选 A：
 {candidate_A}
 ---
-CANDIDATE B:
+候选 B：
 {candidate_B}
 ---
 
-Your role: Produce CANDIDATE AB — a synthesis that is superior to both A and B.
+你的角色：产生候选 AB — 一个优于 A 和 B 两者的综合。
 
-CONSTRAINTS:
-1. Identify what A does better than B (specific strengths)
-2. Identify what B does better than A (specific strengths)
-3. Combine the strongest elements — do NOT average them into mediocrity
-4. Resolve any direct contradictions by reasoning through which position is better supported
-5. The result must be COHERENT — not a patchwork. It should read as a single unified response
-6. Do NOT invent new claims that neither A nor B supports — synthesize only from what exists
-7. Do NOT hedge contradictions — pick a position and defend it
+约束条件：
+1. 找出 A 在哪些方面优于 B（具体优势）
+2. 找出 B 在哪些方面优于 A（具体优势）
+3. 结合最强的元素 — 不要将其平均成平庸之作
+4. 通过推理哪个立场有更好支撑来解决直接矛盾
+5. 结果必须连贯 — 不是拼凑。应该读起来像一个统一的回应
+6. 不要发明 A 或 B 都不支持的新主张 — 只从现有内容综合
+7. 不要对矛盾含糊其辞 — 选一个立场并捍卫它
 
-Begin with a 2-3 sentence internal monologue (in [brackets]) explaining what you're taking from each,
-then produce the full synthesized candidate.
+以 2-3 句内部独白（用[方括号]括起来）解释你从每个候选取了什么，
+然后产生完整的综合候选。
 ```
 
-**Output:** `✓ Phase 5: Synthesize-AB — candidate AB produced ([word_count] words)`
+**输出：** `✓ 阶段 5：综合-AB — 候选 AB 已产生（[word_count] 词）`
 
-## Phase 6: Judge Panel — Blind Evaluation
+## 阶段 6：评判小组 — 盲评
 
-N judges evaluate candidates using randomized labels. Judges never know which label maps to which candidate.
+N 位评判者使用随机标签评估候选。评判者永远不知道哪个标签对应哪个候选。
 
-### Label Randomization Protocol
+### 标签随机化协议
 
-Before dispatching judges:
-1. Generate a random permutation of candidate IDs: e.g., `shuffle([A, B, AB])` → `[AB, A, B]`
-2. Assign display labels: `X = AB`, `Y = A`, `Z = B` (example — reshuffled each round)
-3. Judges see only X, Y, Z — never A, B, AB
-4. Label mapping stored internally in `reason-lineage.jsonl` only — never revealed to judges mid-evaluation
-5. **Why:** Prevents judges from anchoring on "the synthesis is always better" — forces genuine comparative evaluation
+在派发评判者之前：
+1. 生成候选 ID 的随机排列：例如 `shuffle([A, B, AB])` → `[AB, A, B]`
+2. 分配显示标签：`X = AB`、`Y = A`、`Z = B`（示例 — 每轮重新洗牌）
+3. 评判者只看到 X、Y、Z — 永远看不到 A、B、AB
+4. 标签映射仅内部存储在 `reason-lineage.jsonl` 中 — 评估期间永远不向评判者透露
+5. **原因：** 防止评判者锚定于"综合版本总是更好" — 强制进行真正的比较评估
 
-### Judge Count by Mode
+### 按模式确定评判者数量
 
-| `--judges` | Judges Dispatched | Majority Threshold |
-|-----------|------------------|-------------------|
-| 3 (default) | 3 | ≥2 votes |
-| 5 | 5 | ≥3 votes |
-| 7 | 7 | ≥4 votes |
+| `--judges` | 派发评判者数 | 多数票阈值 |
+|-----------|------------|-----------|
+| 3（默认） | 3 | ≥2 票 |
+| 5 | 5 | ≥3 票 |
+| 7 | 7 | ≥4 票 |
 
-In `--mode debate` (no AB): judges evaluate X vs Y only (A vs B under randomized labels).
+在 `--mode debate`（无 AB）模式下：评判者仅评估 X 与 Y（随机标签下的 A 与 B）。
 
-### Judge Prompt Template
+### 评判者提示模板
 
 ```
-You are an expert evaluator in {domain}.
+你是 {domain} 领域的专家评估者。
 
 Task: {task_description}
 
-Below are {N} candidate responses. Labels are arbitrary — do NOT assume ordering implies quality.
+以下是 {N} 个候选回应。标签是任意的 — 不要假设顺序意味着质量。
 ---
-CANDIDATE X:
+候选 X：
 {candidate_X_text}
 
 ---
-CANDIDATE Y:
+候选 Y：
 {candidate_Y_text}
 
 ---
 {if not debate mode}
-CANDIDATE Z:
+候选 Z：
 {candidate_Z_text}
 {/if}
 ---
 
-EVALUATION RULES:
-1. You MUST pick a winner. "Tie" is not acceptable — force-rank if close
-2. Evaluate on: accuracy/correctness, completeness, reasoning quality, practical applicability
-3. Domain-specific criteria apply: {domain_criteria}
-4. Your reasoning must cite SPECIFIC text from the candidates (quote or reference)
-5. DO NOT pick based on length — longer is not better
-6. DO NOT pick based on style — substance wins
+评估规则：
+1. 你必须选出一个赢家。"平局"不可接受 — 若接近则强制排名
+2. 评估标准：准确性/正确性、完整性、推理质量、实际适用性
+3. 特定领域标准适用：{domain_criteria}
+4. 你的推理必须引用候选中的具体文本（引用或指出）
+5. 不要基于长度选择 — 越长不等于越好
+6. 不要基于风格选择 — 实质内容获胜
 
-Output format:
+输出格式：
 WINNER: X | Y | Z
 RUNNER-UP: X | Y | Z
-REASONING: {2-4 sentences citing specific evidence}
-WINNING_STRENGTH: {the single strongest element of the winner}
-RUNNER_UP_GAP: {the specific gap that prevented runner-up from winning}
+REASONING: {2-4 句引用具体证据的陈述}
+WINNING_STRENGTH: {赢家最强的单一元素}
+RUNNER_UP_GAP: {阻止亚军获胜的具体差距}
 ```
 
-### Domain Criteria Injection
+### 领域标准注入
 
-| Domain | Criteria |
-|--------|---------|
-| `software` | Correctness, feasibility, edge case coverage, maintainability tradeoffs |
-| `product` | User value clarity, feasibility, prioritization rationale, metrics |
-| `business` | ROI reasoning, risk awareness, stakeholder consideration, actionability |
-| `security` | Threat coverage, defense-in-depth, real attack scenario validity |
-| `research` | Hypothesis clarity, falsifiability, methodology soundness, novelty |
-| `content` | Clarity, audience fit, argument strength, factual accuracy |
+| 领域 | 标准 |
+|------|------|
+| `software` | 正确性、可行性、边缘情况覆盖、可维护性权衡 |
+| `product` | 用户价值清晰度、可行性、优先级依据、指标 |
+| `business` | ROI 推理、风险意识、利益相关者考量、可操作性 |
+| `security` | 威胁覆盖、纵深防御、真实攻击场景有效性 |
+| `research` | 假设清晰度、可证伪性、方法论可靠性、新颖性 |
+| `content` | 清晰度、受众契合度、论点强度、事实准确性 |
 
-### Vote Tallying
+### 计票
 
-1. Decode each judge's winner vote back to A/B/AB using the label map
-2. Count votes per candidate
-3. Plurality winner becomes `round_winner`
-4. If tie (only possible with even N — discourage even N):
-   - Tiebreak by "runner-up" second-choice votes
-   - If still tied: incumbent wins (status quo bias — challenger must clearly win)
+1. 将每位评判者的赢家票解码回 A/B/AB（使用标签映射）
+2. 统计每个候选的票数
+3. 多数获胜者成为 `round_winner`
+4. 如果出现平局（仅在偶数 N 时可能 — 不建议偶数 N）：
+   - 通过"亚军"第二选择票来决胜
+   - 如果仍然平局：现任获胜（维持现状偏向 — 挑战者必须明确获胜）
 
-### Reasoning Aggregation
+### 推理汇总
 
-Collect all `WINNING_STRENGTH` and `RUNNER_UP_GAP` entries per candidate. Used for:
-- Author-A context in next round (what did winner do well?)
-- Lineage documentation
-- Chain handoff quality signal
+收集每个候选的所有 `WINNING_STRENGTH` 和 `RUNNER_UP_GAP` 条目。用于：
+- 下一轮作者-A 的上下文（赢家做得好的是什么？）
+- 谱系文档
+- 链接交接质量信号
 
-**Output:** `✓ Phase 6: Judge Panel — winner: [A|B|AB], votes [N]-[M]-[K], round [R]`
+**输出：** `✓ 阶段 6：评判小组 — 赢家：[A|B|AB]，票数 [N]-[M]-[K]，第 [R] 轮`
 
-## Phase 7: Convergence Check
+## 阶段 7：收敛检查
 
-After each judge round:
+每轮评判后：
 
-1. Update `consecutive_wins` counter:
-   - If `round_winner` == `incumbent` → `consecutive_wins += 1`
-   - If `round_winner` != `incumbent` → `consecutive_wins = 1`, update `incumbent = round_winner`
+1. 更新 `consecutive_wins` 计数器：
+   - 若 `round_winner` == `incumbent` → `consecutive_wins += 1`
+   - 若 `round_winner` != `incumbent` → `consecutive_wins = 1`，更新 `incumbent = round_winner`
 
-2. Check stop conditions (evaluated in order):
-   - **Bounded mode** (`--iterations N`): if `round >= N` → STOP
-   - **Convergence** (convergent mode): if `consecutive_wins >= convergence_threshold` → STOP
-   - **Creative mode**: never auto-stop — only stops on user interrupt or `--iterations N`
-   - **Max oscillation guard**: if incumbent has changed 5+ times with no consecutive wins → STOP and flag oscillation
+2. 按顺序检查停止条件：
+   - **有界模式**（`--iterations N`）：若 `round >= N` → 停止
+   - **收敛**（convergent 模式）：若 `consecutive_wins >= convergence_threshold` → 停止
+   - **创意模式**：永不自动停止 — 仅在用户中断或 `--iterations N` 时停止
+   - **最大振荡保护**：若现任更换了 5 次以上且没有连续获胜 → 停止并标记振荡
 
-3. If continuing: advance to Phase 2 (Generate-A) with current incumbent as base
+3. 若继续：以当前现任为基础，推进到阶段 2（生成-A）
 
-### Convergence Report (printed when stopping)
+### 收敛报告（停止时打印）
 
 ```
-✓ Converged after [N] rounds
-Final winner: [A|B|AB], round [R], [consecutive_wins] consecutive wins
-Total candidates evaluated: [N*3 or N*2 in debate mode]
-Lineage: [brief trace of who won each round]
+✓ 经过 [N] 轮后收敛
+最终赢家：[A|B|AB]，第 [R] 轮，[consecutive_wins] 次连续获胜
+评估的候选总数：[N*3，辩论模式下 N*2]
+谱系：[每轮赢家的简要记录]
 ```
 
-### Oscillation Detection
+### 振荡检测
 
-If the winner alternates without achieving consecutive wins (e.g., round pattern: A→B→A→B→A):
-- After 5 oscillations: `OSCILLATION WARNING` — forced stop
-- Log in overview.md: `⚠️ Convergence failed: oscillation detected. The task may be genuinely ambiguous or the candidates may be at parity.`
-- Surface all three candidates from final round in report — present as "equivalent alternatives"
+若赢家在没有连续获胜的情况下交替出现（例如轮次模式：A→B→A→B→A）：
+- 5 次振荡后：`OSCILLATION WARNING` — 强制停止
+- 在 overview.md 中记录：`⚠️ 收敛失败：检测到振荡。任务可能本质上模糊，或候选可能处于均等水平。`
+- 在报告中呈现最后一轮的所有三个候选 — 作为"等效替代方案"展示
 
-**Output:** `✓ Phase 7: Convergence — [continuing|converged|oscillation_stop|bounded_stop]`
+**输出：** `✓ 阶段 7：收敛 — [continuing|converged|oscillation_stop|bounded_stop]`
 
-## Phase 8: Handoff — Output Files and Optional Chain
+## 阶段 8：交接 — 输出文件和可选链接
 
 ### reason-lineage.jsonl
 
-Append one record per round (newline-delimited JSON):
+每轮追加一条记录（换行分隔的 JSON）：
 
 ```json
 {
@@ -408,19 +408,19 @@ Append one record per round (newline-delimited JSON):
   "incumbent_after": "AB",
   "consecutive_wins": 1,
   "critic_weaknesses": ["FATAL: no tradeoff analysis", "MAJOR: missing failure modes"],
-  "winning_strength": "Synthesized version explicitly addresses both scalability and consistency tradeoffs",
-  "runner_up_gap": "Candidate A lacked concrete failure mode analysis despite stronger initial structure"
+  "winning_strength": "综合版本明确解决了可扩展性和一致性权衡",
+  "runner_up_gap": "候选 A 缺乏具体的故障模式分析，尽管初始结构更强"
 }
 ```
 
-### handoff.json Schema
+### handoff.json 结构
 
 ```json
 {
   "version": "1.0",
   "tool": "reason",
   "generated_at": "2026-03-31T14:30:00Z",
-  "task": "Should we use event sourcing for our order management system?",
+  "task": "我们是否应该为订单管理系统使用事件溯源？",
   "domain": "software",
   "mode": "convergent",
   "summary": {
@@ -432,16 +432,16 @@ Append one record per round (newline-delimited JSON):
     "reason_score": 187
   },
   "converged_candidate": {
-    "text": "{full text of the winning candidate}",
+    "text": "{赢家候选的完整文本}",
     "word_count": 312,
     "won_in_round": 6,
     "vote_margin": "3-0"
   },
   "lineage_path": "reason/{slug}/reason-lineage.jsonl",
   "critique_themes": [
-    "Missing failure mode analysis",
-    "No concrete rollback strategy",
-    "Event ordering assumptions under concurrent writes"
+    "缺少故障模式分析",
+    "没有具体的回滚策略",
+    "并发写入下的事件顺序假设"
   ],
   "quality_signals": {
     "critic_fatals_addressed": 3,
@@ -451,125 +451,125 @@ Append one record per round (newline-delimited JSON):
 }
 ```
 
-### Chain Conversion
+### 链接转换
 
 #### `--chain debug`
 
-The converged candidate (if technical: architecture, design, algorithm) becomes a hypothesis context for the debug loop. Critique themes become suspect areas.
+收敛候选（如果是技术性的：架构、设计、算法）成为 debug 循环的假设上下文。批评主题成为可疑区域。
 
 ```
 /autoresearch:debug
-Scope: {files relevant to task domain}
-Symptom: Implementing {task} — authoritative design from reason loop
-Context: {converged_candidate_text truncated to 500 chars}
+Scope: {与任务领域相关的文件}
+Symptom: 实现 {task} — 来自 reason 循环的权威设计
+Context: {converged_candidate_text 截断至 500 字符}
 Hypotheses:
-  {critique_theme_1 mapped to file scope if determinable}
+  {critique_theme_1 如果可确定则映射到文件范围}
   {critique_theme_2}
 ```
 
 #### `--chain plan`
 
-The converged candidate becomes the basis for an autoresearch:plan configuration.
+收敛候选成为 autoresearch:plan 配置的基础。
 
 ```
 /autoresearch:plan
 Goal: {task_as_goal}
-Context: Reasoned design from {N} rounds of adversarial refinement:
+Context: 来自 {N} 轮对抗性精炼的推理设计：
 {converged_candidate_text}
 ```
 
 #### `--chain fix`
 
-If task involves existing code or errors, converged candidate becomes the authoritative fix target description.
+如果任务涉及现有代码或错误，收敛候选成为权威的修复目标描述。
 
 ```
 /autoresearch:fix
 Target: {task_description}
-Scope: {task-relevant file globs}
-Fix-Rationale: {converged_candidate_text — the authoritative approach after N rounds}
+Scope: {与任务相关的文件 glob}
+Fix-Rationale: {converged_candidate_text — 经过 N 轮后的权威方法}
 ```
 
 #### `--chain security`
 
-Critique themes that overlap with security concerns (threat modeling, auth, data handling) seed the security audit focus.
+与安全关注点重叠的批评主题（威胁建模、认证、数据处理）作为安全审计焦点的种子。
 
 ```
 /autoresearch:security
-Scope: {files relevant to task domain}
-Focus: Security aspects surfaced by adversarial reason loop:
-  {security-relevant critique themes}
+Scope: {与任务领域相关的文件}
+Focus: 对抗性 reason 循环暴露的安全方面：
+  {与安全相关的批评主题}
 ```
 
 #### `--chain scenario`
 
-The converged candidate becomes the seed scenario. Critique themes become explicit dimensions to explore.
+收敛候选成为种子场景。批评主题成为要探索的明确维度。
 
 ```
 /autoresearch:scenario
-Scenario: {converged_candidate_text — the converged approach}
+Scenario: {converged_candidate_text — 收敛的方案}
 Domain: {domain}
-Focus: {primary critique theme — e.g., "failure modes", "concurrency"}
+Focus: {主要批评主题 — 例如"故障模式"、"并发"}
 Depth: standard
 ```
 
 #### `--chain predict`
 
-The converged candidate and lineage critique themes become the goal for multi-persona swarm analysis.
+收敛候选和谱系批评主题成为多角色群体分析的目标。
 
 ```
 /autoresearch:predict
-Scope: {task-relevant file globs}
-Goal: Validate and stress-test this design: {converged_candidate_text truncated to 300 chars}
+Scope: {与任务相关的文件 glob}
+Goal: 验证并压力测试此设计：{converged_candidate_text 截断至 300 字符}
 Depth: standard
 ```
 
 #### `--chain ship`
 
-Converged candidate feeds directly to ship workflow as the artifact to ship.
+收敛候选直接作为要发布的制品输入到 ship 工作流。
 
 ```
 /autoresearch:ship
-Target: {converged_candidate as content artifact or implementation spec}
-Type: {auto-detect from domain}
+Target: {收敛候选作为内容制品或实现规范}
+Type: {从领域自动检测}
 ```
 
 #### `--chain learn`
 
-The full reason lineage (all rounds, critique themes, candidate evolution) feeds to learn as documentation source.
+完整的 reason 谱系（所有轮次、批评主题、候选演进）作为文档来源输入给 learn。
 
 ```
 /autoresearch:learn
 Mode: update
-Context: Reason lineage from {N} rounds — {task_description}
+Context: 来自 {N} 轮的 Reason 谱系 — {task_description}
 Source: reason/{slug}/reason-lineage.jsonl
 ```
 
-### Multi-Chain Execution
+### 多链接执行
 
-`--chain scenario,debug,fix` executes sequentially:
-1. Write `handoff.json` after convergence
-2. Launch `scenario` with chain conversion above
-3. After scenario completes, convert scenario findings + handoff.json → debug context
-4. After debug completes, convert debug findings → fix targets
-5. Each stage's output feeds the next via updated handoff.json
+`--chain scenario,debug,fix` 按顺序执行：
+1. 收敛后写入 `handoff.json`
+2. 用上方的链接转换启动 `scenario`
+3. scenario 完成后，将 scenario 发现 + handoff.json 转换为 debug 上下文
+4. debug 完成后，将 debug 发现转换为 fix 目标
+5. 每个阶段的输出通过更新的 handoff.json 馈送给下一个
 
-**Empirical evidence rule:** Downstream loop results (debug, fix, security) ALWAYS override reason consensus. If debug disproves a design conclusion from the reason loop, log: `Reason candidate's claim [X] DISPROVEN by empirical debug loop — [evidence]`. Do NOT revert to reason consensus.
+**实证优先规则：** 下游循环结果（debug、fix、security）**始终**覆盖 reason 共识。如果 debug 推翻了 reason 循环的设计结论，记录：`Reason 候选的主张 [X] 被实证 debug 循环推翻 — [证据]`。不要回退到 reason 共识。
 
-## Output Files
+## 输出文件
 
-Creates `reason/{YYMMDD}-{HHMM}-{slug}/` with:
+在 `reason/{YYMMDD}-{HHMM}-{slug}/` 下创建：
 
-| File | Description |
-|------|-------------|
-| `overview.md` | Executive summary: task, rounds run, convergence result, final winner, quality delta, oscillation status |
-| `lineage.md` | Human-readable round-by-round trace: who won, vote tally, key critique that drove change |
-| `candidates.md` | Final round candidates A, B, AB in full — for manual review |
-| `judge-transcripts.md` | Full judge reasoning per round (decoded — labels revealed post-evaluation) |
-| `reason-results.tsv` | Per-round log: round, winner, votes, consecutive_wins, word_counts |
-| `reason-lineage.jsonl` | Machine-readable full lineage (consumed by --chain tools) |
-| `handoff.json` | Chain handoff schema |
+| 文件 | 描述 |
+|------|------|
+| `overview.md` | 执行摘要：任务、运行轮次、收敛结果、最终赢家、质量增量、振荡状态 |
+| `lineage.md` | 人类可读的逐轮记录：谁赢了、票数统计、驱动变化的关键批评 |
+| `candidates.md` | 最后一轮的完整候选 A、B、AB — 供人工审查 |
+| `judge-transcripts.md` | 每轮的完整评判推理（已解码 — 评估后揭示标签） |
+| `reason-results.tsv` | 每轮日志：轮次、赢家、票数、consecutive_wins、词数 |
+| `reason-lineage.jsonl` | 机器可读的完整谱系（被 --chain 工具消费） |
+| `handoff.json` | 链接交接结构 |
 
-## Composite Metric
+## 综合指标
 
 ```
 reason_score = quality_delta * 30
@@ -579,40 +579,40 @@ reason_score = quality_delta * 30
              + (convergence_achieved ? 10 : 0)
              + (no_oscillation ? 5 : 0)
 
-Where:
+其中：
   quality_delta = (final_winner_word_count - A_round1_word_count) / A_round1_word_count
-                  — normalized change in substance (not just length)
-                  — capped at 1.0 to prevent inflation from padding
-  judge_consensus_final_round = winning_votes / total_judges (0.0 to 1.0)
-  critic_fatals_addressed = count of FATAL weaknesses that didn't recur in later rounds
+                  — 实质内容的标准化变化（不仅仅是长度）
+                  — 上限为 1.0 以防止因填充内容而虚高
+  judge_consensus_final_round = winning_votes / total_judges（0.0 到 1.0）
+  critic_fatals_addressed = 在后续轮次中未再出现的 FATAL 弱点数量
 ```
 
-Higher = more thorough + more decisive convergence. Incentivizes: substantial improvement over starting candidate, decisive judge consensus, critique responsiveness, and convergence over oscillation.
+越高 = 越彻底 + 收敛越果断。激励机制：相对初始候选的实质改进、果断的评判共识、批评响应性以及收敛优于振荡。
 
-## Flags
+## 标志
 
-| Flag | Purpose | Example |
-|------|---------|---------|
-| `--iterations N` | Bounded mode — run exactly N rounds | `--iterations 10` |
-| `--judges N` | Judge count (3-7, odd preferred) | `--judges 5` |
-| `--convergence N` | Consecutive wins to declare convergence (2-5) | `--convergence 3` |
-| `--mode <mode>` | convergent (default), creative, debate | `--mode creative` |
-| `--domain <type>` | Domain for judge personas | `--domain software` |
-| `--chain <targets>` | Chain to downstream tool(s). Comma-separated for multi-chain | `--chain scenario,debug` |
-| `--judge-personas <list>` | Override default judge personas | `--judge-personas "DBA,Frontend,PM"` |
-| `--no-synthesis` | Skip synthesis step (A vs B only) | `--no-synthesis` |
-| `--temperature low|high` | Low: forces decisive wins. High: allows closer votes | `--temperature low` |
+| 标志 | 用途 | 示例 |
+|------|------|------|
+| `--iterations N` | 有界模式 — 恰好运行 N 轮 | `--iterations 10` |
+| `--judges N` | 评判者数量（3-7，奇数优先） | `--judges 5` |
+| `--convergence N` | 宣布收敛所需的连续获胜次数（2-5） | `--convergence 3` |
+| `--mode <mode>` | convergent（默认）、creative、debate | `--mode creative` |
+| `--domain <type>` | 评判者角色的领域 | `--domain software` |
+| `--chain <targets>` | 链接到下游工具。逗号分隔支持多链接 | `--chain scenario,debug` |
+| `--judge-personas <list>` | 覆盖默认评判者角色 | `--judge-personas "DBA,Frontend,PM"` |
+| `--no-synthesis` | 跳过综合步骤（仅 A 与 B） | `--no-synthesis` |
+| `--temperature low|high` | Low：强制果断获胜。High：允许更接近的票数 | `--temperature low` |
 
-## What NOT to Do — Anti-Patterns
+## 禁止事项 — 反模式
 
-| Anti-Pattern | Why It Fails |
-|---|---|
-| Let judges see candidate labels (A/B/AB) | Judges will bias toward synthesis — randomized labels are the entire point |
-| Pass critique to Synthesizer | Synthesizer produces a strawman fix, not a genuine synthesis — give it only A and B |
-| Pass prior judge transcripts to Author-B | Author-B anchors on what judges liked rather than fixing critique weaknesses |
-| Use even N for judges | Even judge counts can tie. Prefer 3, 5, 7 |
-| Skip convergence check | Without convergence detection, creative mode runs forever on trivial tasks |
-| Trust reason loop over empirical tests | Adversarial refinement produces better arguments, not necessarily better code — verify empirically |
-| Set `--convergence 1` | A single win doesn't indicate stable quality — use ≥2 |
-| Chain without reviewing candidates.md | Chain handoff quality depends on the actual converged text — check it before trusting downstream |
-| Run unbounded on `--mode creative` without `--iterations` | Creative mode never auto-stops — always pair with `--iterations N` unless you intend to run until interrupt |
+| 反模式 | 为什么会失败 |
+|--------|------------|
+| 让评判者看到候选标签（A/B/AB） | 评判者会偏向综合版本 — 随机化标签才是关键 |
+| 将批评传递给综合者 | 综合者会产生稻草人式的修复，而不是真正的综合 — 只给它 A 和 B |
+| 将先前的评判记录传递给作者-B | 作者-B 会锚定于评判者喜欢的内容，而不是修复批评弱点 |
+| 使用偶数 N 的评判者 | 偶数评判者可能出现平局。优先选择 3、5、7 |
+| 跳过收敛检查 | 没有收敛检测，创意模式会在简单任务上永远运行 |
+| 相信 reason 循环优于实证测试 | 对抗性精炼产生更好的论点，不一定产生更好的代码 — 需要实证验证 |
+| 设置 `--convergence 1` | 单次获胜不代表稳定的质量 — 使用 ≥2 |
+| 未审查 candidates.md 就进行链接 | 链接交接质量取决于实际收敛文本 — 在信任下游之前先检查它 |
+| 在 `--mode creative` 下不带 `--iterations` 运行无界模式 | 创意模式永不自动停止 — 除非有意运行到中断，否则始终搭配 `--iterations N` |

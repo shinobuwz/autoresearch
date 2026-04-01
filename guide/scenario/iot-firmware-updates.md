@@ -1,10 +1,10 @@
-# Scenario: IoT Firmware Updates
+# 场景：物联网固件更新
 
-> Explore failure modes in over-the-air (OTA) firmware updates: fleet management, rollback, connectivity loss mid-update, version compatibility, and bricked device recovery.
+> 探索无线（OTA）固件更新中的失败模式：机群管理、回滚、更新中途断网、版本兼容性以及变砖设备的恢复。
 
 ---
 
-## The Command
+## 命令
 
 ```
 /autoresearch:scenario --domain software --depth deep --focus recovery
@@ -14,166 +14,166 @@ Iterations: 35
 
 ---
 
-## What This Explores
+## 探索内容
 
-Firmware updates to physical devices have unique constraints: no "undo" button, intermittent connectivity, heterogeneous hardware revisions, and bricked devices requiring physical intervention. A bad update to 10,000 devices in the field is an operational nightmare that can cost millions in truck rolls.
+对物理设备的固件更新具有独特约束：没有"撤销"按钮、间歇性连接、异构硬件版本，以及需要物理干预才能恢复的变砖设备。对现场 10,000 台设备的一次糟糕更新是一场可能耗资数百万"派车上门"费用的运营噩梦。
 
-**Key dimensions weighted:**
-- **Recovery** — bricked device, partial install, rollback to previous version, A/B partition switching
-- **Error** — corrupt download, checksum mismatch, insufficient storage, incompatible hardware revision
-- **Scale** — 50,000 devices updating simultaneously, CDN bandwidth, staggered rollout groups
-- **Integration** — device management server down, certificate expiry, time-sync drift
-- **Temporal** — update window constraints, battery level during install, scheduled maintenance windows
-
----
-
-## Example Situations Generated
-
-### Situation #1 — Power loss during firmware write
-**Dimension:** Recovery | **Severity:** Critical
-
-**Preconditions:**
-- Battery-powered sensor device at 15% charge
-- Firmware update downloads successfully and begins flash write
-
-**Situation:**
-Device battery dies at 60% through the firmware write. The active partition is partially overwritten and non-bootable.
-
-**Expected Outcome:**
-Device boots from the backup partition (A/B partition scheme). Reports "update failed — rolled back to v2.1.0" on next connection. Queues for retry when battery exceeds 40%.
-
-**Failure Signal:**
-Device is bricked — cannot boot from either partition. Requires physical access to reflash via JTAG/UART. If device is in a remote location (cell tower, pipeline sensor), truck roll costs $500+.
-
-**Mitigations:**
-- A/B partition scheme: never overwrite the running partition, write to inactive, swap on successful boot
-- Minimum battery threshold (40%) enforced before starting update
-- Watchdog timer: if new firmware doesn't reach "healthy" state within 90 seconds, auto-reboot to previous partition
+**关键维度权重：**
+- **Recovery（恢复）** — 设备变砖、部分安装、回滚到之前版本、A/B 分区切换
+- **Error（错误）** — 下载损坏、校验和不匹配、存储空间不足、不兼容的硬件版本
+- **Scale（规模）** — 50,000 台设备同时更新、CDN 带宽、分阶段推出组
+- **Integration（集成）** — 设备管理服务器宕机、证书过期、时间同步漂移
+- **Temporal（时序）** — 更新时间窗口约束、安装期间的电池电量、计划维护窗口
 
 ---
 
-### Situation #2 — Staggered rollout discovers bug at 5% deployment
-**Dimension:** Scale | **Severity:** High
+## 生成的示例情景
 
-**Preconditions:**
-- Fleet of 20,000 devices
-- Rollout configured: 1% → 5% → 25% → 100% with health gate between stages
+### 情景 #1 — 固件写入期间断电
+**维度：** Recovery | **严重程度：** Critical
 
-**Situation:**
-1% rollout (200 devices) succeeds. 5% rollout (1,000 devices) shows 12% crash rate on devices with hardware revision B (different sensor chip). Revision A devices work fine.
+**前提条件：**
+- 电池供电的传感器设备，电量 15%
+- 固件更新下载成功并开始烧写
 
-**Expected Outcome:**
-Health gate blocks promotion to 25%. Alert fires: "5% cohort failure rate 12% (threshold: 5%). Affected: hw_rev=B only." Rollout paused. Revision B devices auto-rollback. Revision A devices retain new firmware.
+**情景：**
+固件写入进行到 60% 时设备电池耗尽。活动分区被部分覆盖且无法启动。
 
-**Failure Signal:**
-Health gate uses fleet-wide average (failure rate 3.5% across all revisions — below 5% threshold). Rollout promotes to 25%. 2,500 revision B devices crash. Firmware team discovers the issue from support tickets, not telemetry.
+**预期结果：**
+设备从备份分区启动（A/B 分区方案）。下次连接时报告"更新失败——已回滚到 v2.1.0"。当电量超过 40% 时排队重试。
 
-**Mitigations:**
-- Segment health metrics by hardware revision, not just fleet-wide average
-- Canary groups must include devices from each hardware revision
-- Automatic rollback for affected segments, not all-or-nothing
+**失败信号：**
+设备变砖——无法从任一分区启动。需要物理访问通过 JTAG/UART 重新烧写。如果设备在偏远位置（基站、管道传感器），派车上门费用超过 500 美元。
 
----
-
-### Situation #3 — Certificate expiry blocks update download
-**Dimension:** Integration | **Severity:** High
-
-**Preconditions:**
-- Devices authenticate to update server via TLS with a pinned certificate
-- Certificate was issued 364 days ago (expires tomorrow)
-
-**Situation:**
-Certificate expires at midnight UTC. Devices in UTC-8 timezone attempt updates at 10 PM local (6 AM UTC next day). TLS handshake fails. Devices retry every 30 minutes, creating a retry storm against the update server.
-
-**Expected Outcome:**
-Certificate rotation happened 30 days prior. Devices accept both old and new certificates during transition window. Monitoring alert fires at 30 days before expiry.
-
-**Failure Signal:**
-All devices lose ability to download updates. Retry storms overload the update server. The only fix is deploying a new certificate, but devices can't download the fix because... they can't connect.
-
-**Mitigations:**
-- Certificate rotation 60 days before expiry with dual-cert acceptance window
-- Certificate expiry monitoring with alerts at 90, 60, 30, 7 days
-- Fallback update mechanism (local network, USB) for certificate recovery scenarios
-- Exponential backoff with jitter on retry to prevent thundering herd
+**缓解措施：**
+- A/B 分区方案：永不覆盖运行中的分区，写入非活动分区，成功启动后切换
+- 开始更新前强制最低电量阈值（40%）
+- 看门狗计时器：如果新固件在 90 秒内未达到"健康"状态，自动重启到之前的分区
 
 ---
 
-### Situation #4 — Firmware downgrade attempt after security patch
-**Dimension:** Permission | **Severity:** Critical
+### 情景 #2 — 分阶段推出在 5% 部署时发现 bug
+**维度：** Scale | **严重程度：** High
 
-**Preconditions:**
-- v2.3.0 patches a critical security vulnerability (CVE)
-- All devices updated to v2.3.0
+**前提条件：**
+- 2 万台设备的机群
+- 推出配置：1% → 5% → 25% → 100%，各阶段之间有健康门控
 
-**Situation:**
-An attacker with access to the device management API attempts to push v2.2.0 (vulnerable version) to the fleet, or a misconfigured automation script references the old version.
+**情景：**
+1% 推出（200 台设备）成功。5% 推出（1,000 台设备）显示硬件版本 B 的设备（不同传感器芯片）崩溃率 12%。版本 A 的设备工作正常。
 
-**Expected Outcome:**
-Devices reject firmware versions older than the current "minimum version" (anti-rollback counter). API rejects downgrade requests: "Cannot deploy v2.2.0 — minimum version is v2.3.0 (security floor)."
+**预期结果：**
+健康门控阻止晋升到 25%。告警触发："5% 批次失败率 12%（阈值：5%）。受影响：仅 hw_rev=B。"推出暂停。版本 B 设备自动回滚。版本 A 设备保留新固件。
 
-**Failure Signal:**
-Devices accept the downgrade. Security vulnerability is re-introduced across the fleet. Attacker can now exploit the known CVE.
+**失败信号：**
+健康门控使用机群整体平均值（所有版本的失败率 3.5%——低于 5% 阈值）。推出晋升到 25%。2,500 台版本 B 设备崩溃。固件团队通过支持工单而非遥测发现问题。
 
-**Mitigations:**
-- Anti-rollback counter in secure boot: hardware fuse prevents booting firmware below minimum version
-- Server-side minimum version enforcement: API rejects any deploy below the security floor
-- Audit log for all firmware deploy requests with alerting on downgrade attempts
-
----
-
-### Situation #5 — Update server overwhelmed by 50,000 simultaneous downloads
-**Dimension:** Scale | **Severity:** High
-
-**Preconditions:**
-- All 50,000 devices are configured to check for updates at midnight UTC
-- New firmware is published at 11:55 PM UTC
-
-**Situation:**
-At midnight, 50,000 devices simultaneously request the 25MB firmware binary. CDN bandwidth spikes to 1.25 TB. Devices on slow connections timeout and retry, amplifying the load.
-
-**Expected Outcome:**
-Devices use jittered check-in windows (midnight ± 2 hours random offset). CDN serves firmware from edge nodes. Server returns 429 with `Retry-After` header for overflow requests.
-
-**Failure Signal:**
-CDN origin overloaded. Devices receive partial downloads. Checksum validation fails. All devices retry simultaneously, creating cascading failure.
-
-**Mitigations:**
-- Randomized check-in window (each device offsets by 0-4 hours from configured time)
-- CDN with multi-region edge caching for firmware binaries
-- Server-side rate limiting with `Retry-After` headers and exponential backoff
-- Delta updates (diff-based) to reduce download size by 80%
+**缓解措施：**
+- 按硬件版本而非机群整体平均值分割健康指标
+- 金丝雀组必须包含每个硬件版本的设备
+- 受影响分组的自动回滚，而非全有或全无
 
 ---
 
-### Situation #6 — Time-sync drift causes scheduled update to fire during business hours
-**Dimension:** Temporal | **Severity:** Medium
+### 情景 #3 — 证书过期阻止更新下载
+**维度：** Integration | **严重程度：** High
 
-**Preconditions:**
-- Retail POS devices configured to update at 2:00 AM local time (store closed)
-- Device's internal clock has drifted 6 hours due to failed NTP sync
+**前提条件：**
+- 设备通过固定证书的 TLS 向更新服务器认证
+- 证书是 364 天前颁发的（明天过期）
 
-**Situation:**
-Device clock reads 2:00 AM but actual time is 8:00 AM — store is open with customers. Device begins firmware update, reboots mid-transaction. Customer's payment is interrupted.
+**情景：**
+证书在 UTC 午夜过期。UTC-8 时区的设备在本地晚上 10 点（UTC 次日早上 6 点）尝试更新。TLS 握手失败。设备每 30 分钟重试一次，对更新服务器造成重试风暴。
 
-**Expected Outcome:**
-Update scheduler cross-references NTP time, not just device clock. If NTP sync has failed for >24 hours, update is deferred and alert is raised. Active transaction detection blocks reboot.
+**预期结果：**
+证书轮换在 30 天前完成。设备在过渡窗口内接受新旧两个证书。监控告警在过期前 30 天触发。
 
-**Failure Signal:**
-POS device reboots during active transaction. Customer's payment fails. Store loses revenue. Support ticket describes "device randomly restarted."
+**失败信号：**
+所有设备失去下载更新的能力。重试风暴使更新服务器过载。唯一的修复是部署新证书，但设备无法下载修复……因为它们无法连接。
 
-**Mitigations:**
-- Require successful NTP sync within 24 hours before allowing scheduled updates
-- Application-level "busy" flag: update deferred while transactions are in progress
-- Maintenance window validation: cross-check device clock against server time before proceeding
+**缓解措施：**
+- 过期前 60 天进行证书轮换，带双证书接受窗口
+- 证书过期监控，在 90、60、30、7 天前告警
+- 证书恢复场景的备用更新机制（本地网络、USB）
+- 带抖动的重试指数退避以防止雷电群效应
 
 ---
 
-## Chain It
+### 情景 #4 — 安全补丁后尝试固件降级
+**维度：** Permission | **严重程度：** Critical
+
+**前提条件：**
+- v2.3.0 修补了一个严重安全漏洞（CVE）
+- 所有设备都已更新到 v2.3.0
+
+**情景：**
+有权访问设备管理 API 的攻击者尝试将 v2.2.0（有漏洞的版本）推送到机群，或者错误配置的自动化脚本引用了旧版本。
+
+**预期结果：**
+设备拒绝低于当前"最低版本"（防回滚计数器）的固件版本。API 拒绝降级请求："无法部署 v2.2.0——最低版本为 v2.3.0（安全基线）。"
+
+**失败信号：**
+设备接受降级。安全漏洞在整个机群中重新引入。攻击者现在可以利用已知的 CVE。
+
+**缓解措施：**
+- 安全启动中的防回滚计数器：硬件熔丝防止启动低于最低版本的固件
+- 服务器端最低版本执行：API 拒绝任何低于安全基线的部署
+- 所有固件部署请求的审计日志，对降级尝试告警
+
+---
+
+### 情景 #5 — 更新服务器被 50,000 台同时下载压垮
+**维度：** Scale | **严重程度：** High
+
+**前提条件：**
+- 所有 50,000 台设备配置为在 UTC 午夜检查更新
+- 新固件在 UTC 晚上 11:55 发布
+
+**情景：**
+午夜时，50,000 台设备同时请求 25MB 的固件二进制文件。CDN 带宽激增至 1.25 TB。慢速连接的设备超时并重试，放大了负载。
+
+**预期结果：**
+设备使用抖动签入窗口（午夜 ± 2 小时随机偏移）。CDN 从边缘节点提供固件。服务器对溢出请求返回 429 和 `Retry-After` 头。
+
+**失败信号：**
+CDN 源站过载。设备收到不完整下载。校验和验证失败。所有设备同时重试，造成级联失败。
+
+**缓解措施：**
+- 随机化签入窗口（每台设备从配置时间偏移 0-4 小时）
+- 固件二进制文件的多区域边缘缓存 CDN
+- 带 `Retry-After` 头和指数退避的服务器端速率限制
+- 增量更新（基于差异）将下载大小减少 80%
+
+---
+
+### 情景 #6 — 时间同步漂移导致计划更新在营业时间触发
+**维度：** Temporal | **严重程度：** Medium
+
+**前提条件：**
+- 零售 POS 设备配置为在当地时间凌晨 2:00 更新（商店关门）
+- 由于 NTP 同步失败，设备内部时钟漂移了 6 小时
+
+**情景：**
+设备时钟显示凌晨 2:00，但实际时间是早上 8:00——商店开门，有顾客。设备开始固件更新，在交易中途重启。客户支付被中断。
+
+**预期结果：**
+更新调度器交叉参考 NTP 时间，而不仅仅是设备时钟。如果 NTP 同步失败超过 24 小时，更新被推迟并发出告警。活跃事务检测阻止重启。
+
+**失败信号：**
+POS 设备在活跃事务期间重启。客户支付失败。商店损失收入。支持工单描述"设备随机重启"。
+
+**缓解措施：**
+- 允许计划更新前要求 24 小时内成功的 NTP 同步
+- 应用层"忙碌"标志：事务进行时推迟更新
+- 维护窗口验证：在继续前将设备时钟与服务器时间交叉核查
+
+---
+
+## 链式组合
 
 ### scenario → security
 ```bash
-# Audit firmware update security — signing, anti-rollback, supply chain
+# 审计固件更新安全性——签名、防回滚、供应链
 /autoresearch:security --focus firmware
 Scope: src/ota/**, src/firmware/**, src/device-management/**
 Focus: Firmware signing, anti-rollback, certificate management, supply chain integrity
@@ -192,7 +192,7 @@ Guard: make test
 Iterations: 20
 ```
 
-### predict → scenario (adversarial)
+### predict → scenario（对抗性）
 ```bash
 /autoresearch:predict --adversarial --chain scenario,security,fix
 Scope: src/ota/**
@@ -201,18 +201,18 @@ Goal: Harden OTA update pipeline against supply chain attacks and firmware tampe
 
 ---
 
-## Tips
+## 技巧
 
-**Recovery is the #1 dimension for IoT.** Unlike web apps where you can redeploy in minutes, a bricked IoT device may require physical access. Every scenario should answer: "what happens if this fails mid-update, and how does the device recover?"
+**Recovery 是物联网的第一维度。** 与 Web 应用不同——Web 应用几分钟内就能重新部署——变砖的物联网设备可能需要物理访问。每个场景都应该回答："如果这在更新中途失败，设备如何恢复？"
 
-**Test with `--focus recovery` and `--focus error` in separate runs.** Recovery scenarios (what happens after failure) and error scenarios (what causes failure) surface different bugs. Run both.
+**在单独的运行中使用 `--focus recovery` 和 `--focus error`。** 恢复场景（失败后发生什么）和错误场景（导致失败的原因）发现不同的 bug。两者都要运行。
 
-**Delta updates change the risk profile.** If your OTA uses binary diffs instead of full images, run a separate scenario: `/autoresearch:scenario --depth deep --focus edge-cases` with `Scenario: Delta firmware update where base version varies across fleet`. Delta updates introduce a new class of bugs — wrong base version, corrupt diff, partial application.
+**增量更新改变了风险特征。** 如果你的 OTA 使用二进制差异而非完整镜像，运行单独的场景：`/autoresearch:scenario --depth deep --focus edge-cases`，场景为 `Delta firmware update where base version varies across fleet`。增量更新引入了一类新的 bug——基础版本错误、差异损坏、部分应用。
 
 ---
 
 <div align="center">
 
-**[Scenario Guides](README.md)** | **[Scenario Command Reference](../autoresearch-scenario.md)** | **[Chains & Combinations](../chains-and-combinations.md)**
+**[场景指南](README.md)** | **[场景命令参考](../autoresearch-scenario.md)** | **[链式组合](../chains-and-combinations.md)**
 
 </div>

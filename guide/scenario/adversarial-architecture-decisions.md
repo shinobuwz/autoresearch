@@ -1,10 +1,10 @@
-# Scenario: Adversarial Architecture Decisions — Event Sourcing for Order Management
+# 场景：对抗性架构决策 — 订单管理的事件溯源
 
-> Watch a contested architecture decision get refined through 8 rounds of adversarial critique. An initial proposal, a critic that finds real weaknesses, a revised alternative, and a synthesis that emerges as the winning architecture.
+> 观察一个存在争议的架构决策通过 8 轮对抗性批判得到精炼。一个初始提案、发现真实缺陷的批评者、修订后的替代方案，以及作为获胜架构浮现的综合方案。
 
 ---
 
-## The Command
+## 命令
 
 ```
 /autoresearch:reason
@@ -15,261 +15,261 @@ Iterations: 8
 
 ---
 
-## What This Explores
+## 探索内容
 
-Architecture decisions don't have a single right answer — they depend on tradeoffs the team values differently. Event sourcing is a prime example: it solves audit trails and temporal queries elegantly, but introduces eventual consistency, operational complexity, and team expertise requirements that can sink projects.
+架构决策没有单一正确答案——它们取决于团队以不同方式重视的权衡。事件溯源是个典型案例：它优雅地解决了审计跟踪和时序查询问题，但引入了最终一致性、运维复杂性以及可能拖垮项目的团队专业知识要求。
 
-`autoresearch:reason` runs an adversarial loop: generate, critique, generate-again, synthesize, then let a judge panel pick the winner. Each round, the incumbent must survive critique or lose to the challenger. By round 8, the surviving architecture has been stress-tested against every objection the critic could raise.
+`autoresearch:reason` 运行对抗性循环：生成、批评、再生成、综合，然后让评委小组选出赢家。每一轮，现任提案必须经受批评的考验，否则就输给挑战者。到第 8 轮时，存活下来的架构已经经受了批评者能够提出的每一个异议的压测。
 
-**Why event sourcing is a good test case:**
-- High upside: audit trail, replay, temporal queries, decoupled consumers
-- Real downside: eventual consistency, schema evolution, team learning curve
-- Legitimate alternatives: CDC + change log, outbox pattern, simple audit table
-- No universal answer — context determines the right call
-
----
-
-## Round-by-Round Walkthrough
-
-### Round 1 — Generate-A
-
-**Author proposes event sourcing:**
-
-The order management system should adopt event sourcing as its core persistence model. Instead of storing current state in a mutable orders table, every state transition is stored as an immutable event: `OrderPlaced`, `OrderConfirmed`, `PaymentCaptured`, `OrderShipped`, `OrderDelivered`, `OrderCancelled`.
-
-This approach delivers three concrete operational wins. First, a complete audit trail without extra effort — every state change is the record. Compliance queries ("show me every order that was in a pending state on March 15th") become simple event stream queries rather than requiring expensive audit table joins or log parsing. Second, temporal queries become first-class: replay the event stream up to any timestamp to reconstruct the exact system state at that moment. Debugging a production incident from two weeks ago means replaying events to that point rather than guessing from incomplete logs. Third, event replay enables powerful debugging in development and staging — reproduce any sequence of real production events to isolate a bug without needing a production data dump.
-
-The event store also becomes a natural integration hub. Downstream systems (warehouse, shipping, analytics, customer notifications) subscribe to order events rather than polling a state table or calling APIs. Decoupling is structural, not incidental.
-
-**Proposed stack:** Kafka as the event stream, PostgreSQL as the event store for persistence guarantees, projections to read-model tables for query patterns, Debezium for CDC where needed.
-
-**Implementation estimate:** 6-8 weeks for core event sourcing infrastructure, 3-4 weeks per downstream consumer migration.
+**为什么事件溯源是一个好的测试案例：**
+- 高上行空间：审计跟踪、重放、时序查询、解耦消费者
+- 真实下行风险：最终一致性、模式演进、团队学习曲线
+- 合理替代方案：CDC + 变更日志、发件箱模式、简单审计表
+- 没有普遍答案——上下文决定正确选择
 
 ---
 
-### Round 1 — Critic
+## 逐轮演练
 
-**Three weaknesses identified:**
+### 第 1 轮 — 生成-A
 
-**(1) FATAL: No analysis of eventual consistency impact on real-time order status**
+**作者提议事件溯源：**
 
-The proposal ignores the most operationally painful aspect of event sourcing: the consistency gap between writes and read model projections. When a customer places an order and immediately requests order status, the projection may not yet reflect the `OrderPlaced` event. The current proposal has no answer for this. In an order management context this is not academic — support teams, customer-facing APIs, and payment reconciliation all need consistent reads immediately after writes. The proposal must quantify the acceptable lag, design around it, or justify that it's not a problem.
+订单管理系统应采用事件溯源作为其核心持久化模型。不是将当前状态存储在可变的 orders 表中，而是将每次状态转换存储为不可变事件：`OrderPlaced`、`OrderConfirmed`、`PaymentCaptured`、`OrderShipped`、`OrderDelivered`、`OrderCancelled`。
 
-**(2) MAJOR: No comparison with simpler alternatives**
+这种方法提供了三个具体的运营优势。第一，完整的审计跟踪无需额外工作——每次状态变更就是记录。合规查询（"显示所有在 3 月 15 日处于待处理状态的订单"）变成简单的事件流查询，而不需要昂贵的审计表联接或日志解析。第二，时序查询成为一等公民：将事件流重放到任意时间戳以重建该时刻的精确系统状态。调试两周前的生产事故意味着将事件重放到那个时间点，而不是从不完整的日志中猜测。第三，事件重放在开发和测试环境中支持强大的调试——无需生产数据转储就可以重现任何真实生产事件序列以隔离 bug。
 
-CDC (Change Data Capture) with a change log table achieves 80% of the stated benefits with a fraction of the complexity. An `order_events` append-only table alongside a standard `orders` state table gives audit trail and replay without eventual consistency issues, without the Kafka dependency, and without requiring the team to learn event sourcing patterns. The proposal must explain why full event sourcing is justified over this simpler approach.
+事件存储也成为自然的集成中心。下游系统（仓库、物流、分析、客户通知）订阅订单事件，而不是轮询状态表或调用 API。解耦是结构性的，而非偶然的。
 
-**(3) MAJOR: Missing discussion of team expertise required**
+**提议的技术栈：** Kafka 作为事件流，PostgreSQL 作为事件存储以保证持久性，读模型表的投影用于查询模式，需要时使用 Debezium 进行 CDC。
 
-Event sourcing has a steep learning curve: projection management, snapshotting strategies for long-lived aggregates, schema evolution for immutable events, saga/process manager patterns for multi-step workflows. If the team has no prior event sourcing experience, the 6-8 week estimate is optimistic by a factor of 2-3x. The proposal should include a team readiness assessment and a realistic ramp-up timeline.
-
----
-
-### Round 1 — Generate-B
-
-**Author addresses critique with hybrid approach:**
-
-The critique correctly identifies that pure event sourcing creates an eventual consistency liability for real-time order status. The revised proposal: **event sourcing for order state transitions, traditional CRUD for inventory and user management.**
-
-Order domain: every state transition emits an event to the event store. Projections maintain read models, but the order aggregate itself is the source of truth — reads can query the aggregate directly (bypassing the projection) for consistency-sensitive operations. This eliminates the consistency gap for critical paths while preserving the full event history.
-
-Inventory and user management domains stay on traditional CRUD. These domains are update-heavy with low audit requirements — event sourcing would add complexity with no benefit.
-
-**Explicit consistency analysis:**
-- Order placement → immediate read from aggregate (consistent): latency +2ms vs. direct table read
-- Order status widget (customer-facing, cached): eventual consistency acceptable, projection lag <500ms
-- Support team order view: aggregate read, always consistent
-- Payment reconciliation: event stream query, eventual consistency documented and acceptable (T+1 settlement window)
-
-**Alternatives comparison:**
-CDC + change log achieves audit trail. Event sourcing additionally provides: replay for debugging, natural event-driven consumer decoupling, and temporal queries. If the team's primary need is audit trail only, CDC wins. If the team expects to build multiple event-driven consumers (warehouse, analytics, notifications), event sourcing pays for itself by week 8.
-
-**Team readiness criteria (go/no-go):**
-- At least one engineer with prior event sourcing production experience
-- Team commits 2 weeks to infrastructure setup before feature work
-- Projection lag monitoring added to observability stack from day one
+**实现估计：** 核心事件溯源基础设施 6-8 周，每个下游消费者迁移 3-4 周。
 
 ---
 
-### Round 1 — Synthesize-AB
+### 第 1 轮 — 批评
 
-**Merged architecture:**
+**发现了三个弱点：**
 
-Version A's comprehensive event replay benefits combined with Version B's pragmatic hybrid boundary. The synthesized proposal adds an explicit decision matrix to make the tradeoff analysis actionable.
+**(1) 致命缺陷：未分析最终一致性对实时订单状态的影响**
 
-**Decision matrix:**
+提案忽略了事件溯源运营上最痛苦的方面：写入和读模型投影之间的一致性间隙。当客户下单并立即查询订单状态时，投影可能尚未反映 `OrderPlaced` 事件。当前提案对此没有答案。在订单管理上下文中这并非学术问题——支持团队、面向客户的 API 和支付对账都需要在写入后立即获得一致读取。提案必须量化可接受的延迟，围绕它进行设计，或证明它不是问题。
 
-| Factor | Event Sourcing | CDC + Change Log | Hybrid (ES for orders only) |
+**(2) 重大问题：未与更简单的替代方案进行比较**
+
+带变更日志表的 CDC（变更数据捕获）以少得多的复杂性实现了所述好处的 80%。标准 `orders` 状态表旁边的 `order_events` 只追加表提供审计跟踪和重放，没有最终一致性问题，没有 Kafka 依赖，也不需要团队学习事件溯源模式。提案必须解释为什么完整事件溯源比这种更简单的方法更合理。
+
+**(3) 重大问题：未讨论所需的团队专业知识**
+
+事件溯源有陡峭的学习曲线：投影管理、长生命周期聚合的快照策略、不可变事件的模式演进、多步工作流的 saga/流程管理器模式。如果团队没有事件溯源的先前经验，6-8 周的估计乐观了 2-3 倍。提案应包含团队就绪评估和现实的学习时间线。
+
+---
+
+### 第 1 轮 — 生成-B
+
+**作者以混合方法回应批评：**
+
+批评正确指出纯事件溯源对实时订单状态产生最终一致性债务。修订提案：**订单状态转换的事件溯源，库存和用户管理的传统 CRUD。**
+
+订单域：每次状态转换向事件存储发出事件。投影维护读模型，但订单聚合本身是事实来源——对一致性敏感的操作可以直接查询聚合（绕过投影）。这消除了关键路径上的一致性间隙，同时保留完整的事件历史。
+
+库存和用户管理域保留传统 CRUD。这些域更新频繁，审计需求低——事件溯源会增加复杂性而无任何收益。
+
+**明确的一致性分析：**
+- 下单 → 直接从聚合读取（一致）：延迟比直接表读取增加 +2 毫秒
+- 订单状态小部件（面向客户，缓存）：最终一致性可接受，投影延迟 <500 毫秒
+- 支持团队订单视图：聚合读取，始终一致
+- 支付对账：事件流查询，最终一致性已记录且可接受（T+1 结算窗口）
+
+**替代方案比较：**
+CDC + 变更日志实现审计跟踪。事件溯源额外提供：调试重放、自然的事件驱动消费者解耦和时序查询。如果团队的主要需求只是审计跟踪，CDC 胜出。如果团队期望构建多个事件驱动消费者（仓库、分析、通知），事件溯源在第 8 周就能收回成本。
+
+**团队就绪标准（通过/不通过）：**
+- 至少一名工程师有事件溯源生产经验
+- 团队在功能工作前承诺 2 周的基础设施设置
+- 投影延迟监控从第一天起加入可观测性栈
+
+---
+
+### 第 1 轮 — 综合 AB
+
+**合并后的架构：**
+
+版本 A 的全面事件重放优势与版本 B 的务实混合边界相结合。综合提案添加了明确的决策矩阵，使权衡分析可付诸行动。
+
+**决策矩阵：**
+
+| 因素 | 事件溯源 | CDC + 变更日志 | 混合（仅订单 ES） |
 |---|---|---|---|
-| Audit trail | Full | Full | Full for orders |
-| Temporal queries | Native | Reconstructable | Native for orders |
-| Eventual consistency risk | High | None | Contained |
-| Team learning curve | High | Low | Medium |
-| Consumer decoupling | Structural | Requires extra work | Structural for orders |
-| Schema evolution complexity | High | Low | Medium |
-| Operational overhead | High | Low | Medium |
+| 审计跟踪 | 完整 | 完整 | 订单完整 |
+| 时序查询 | 原生 | 可重建 | 订单原生 |
+| 最终一致性风险 | 高 | 无 | 受控 |
+| 团队学习曲线 | 高 | 低 | 中等 |
+| 消费者解耦 | 结构性 | 需要额外工作 | 订单结构性 |
+| 模式演进复杂性 | 高 | 低 | 中等 |
+| 运维开销 | 高 | 低 | 中等 |
 
-**Recommendation:** Hybrid with event sourcing scoped to the order aggregate. This contains the consistency risk, limits the learning curve to the highest-value domain, and proves the pattern before expanding it.
+**建议：** 事件溯源范围限于订单聚合的混合方案。这控制了一致性风险，将学习曲线限制在最高价值的域，并在扩展之前证明这一模式。
 
-**Consistency strategy:**
-- Aggregate reads for consistency-sensitive paths (order placement confirmation, support views)
-- Projection reads for display-only paths (customer status page, analytics dashboards)
-- Document which paths use which read model — enforce this in code review
-
----
-
-### Round 1 — Judge Panel
-
-Three judges evaluate versions A (Generate-A), Y (Generate-B), Z (Synthesize-AB) — labels shuffled to prevent anchoring bias.
-
-**Judge 1 (Architecture Lead persona):** Picks **Z** (decoded: AB). "Z is the only version that makes the tradeoff visible and actionable. The decision matrix alone would save this team from a two-hour meeting. A's proposal is competent but unanswerable — you can't evaluate it without the comparison data Z provides."
-
-**Judge 2 (Senior Engineer persona):** Picks **Z** (decoded: AB). "The consistency analysis in Z addresses the actual operational concern. I've been burned by projection lag in production — the aggregate-read-for-critical-paths pattern is the correct answer, and only Z includes it. No other version would survive the first sprint review."
-
-**Judge 3 (Staff Engineer persona):** Picks **Y** (decoded: A, Generate-B). "Z's hybrid boundary is right, but the decision matrix creates a false precision. Those cells are all context-dependent. Y's consistency analysis is sufficient without the table. Cleaner argument."
-
-**Winner: AB (2/3 votes).** Incumbent established.
+**一致性策略：**
+- 聚合读取用于一致性敏感路径（下单确认、支持视图）
+- 投影读取用于仅显示路径（客户状态页、分析仪表板）
+- 在代码审查中记录和执行哪些路径使用哪种读模型
 
 ---
 
-### Round 2 — Abbreviated
+### 第 1 轮 — 评委小组
 
-**Critic finds new weakness in AB:** No rollback strategy. If a projection gets corrupted or a bug in the projection logic produces wrong read-model state, how does the team recover? Event sourcing's theoretical advantage (replay from events) requires the replay infrastructure to be built and tested. The proposal assumes this exists but doesn't specify it.
+三位评委评估版本 A（生成-A）、Y（生成-B）、Z（综合-AB）——标签已打乱以防止锚定偏差。
 
-**Generate-C** (challenger to AB) adds: explicit projection reset procedure (truncate read model → replay from event 0), blue/green projections for zero-downtime projection upgrades, and circuit breaker to fall back to aggregate reads if projection lag exceeds threshold.
+**评委 1（架构负责人角色）：** 选择 **Z**（解码：AB）。"Z 是唯一一个使权衡可见且可付诸行动的版本。仅决策矩阵本身就能为这个团队节省一场两小时的会议。A 的提案是有能力的但无法评估——没有 Z 提供的比较数据就无法评估它。"
 
-**Synthesize-AB-C** merges AB's decision matrix with C's operational runbook additions.
+**评委 2（高级工程师角色）：** 选择 **Z**（解码：AB）。"Z 中的一致性分析回答了真实的运营问题。我在生产中被投影延迟坑过——对关键路径读取聚合的模式是正确答案，只有 Z 包含它。没有其他版本能在第一次迭代审查中存活。"
 
-**Judge panel:** AB-C wins 3/3. New incumbent.
+**评委 3（Staff 工程师角色）：** 选择 **Y**（解码：A，生成-B）。"Z 的混合边界是正确的，但决策矩阵创造了虚假的精确性。那些格子都依赖上下文。Y 的一致性分析足够了，不需要表格。论证更清晰。"
 
----
-
-### Round 3 — Abbreviated
-
-**Critic finds new weakness in AB-C:** No migration path from the current system. The proposal assumes greenfield. If there's an existing `orders` table with 2 years of history, how does the team bootstrap the event store? Migrating historical state into event streams is non-trivial and often produces synthetic events that break the event sourcing invariant ("events should reflect what actually happened, not a state snapshot").
-
-**Generate-D** addresses this with a strangler fig migration: run old system and event sourcing in parallel, new orders flow through event sourcing, old orders remain in legacy system until a defined cutover date. Read model aggregates both sources during transition.
-
-**Synthesize-AB-C-D** adds migration phases to the architecture doc.
-
-**Judge panel:** AB-C-D wins 2/3. New incumbent.
+**赢家：AB（2/3 票）。** 现任建立。
 
 ---
 
-### Rounds 4–6 — Convergence Forming
+### 第 2 轮 — 摘要
 
-**Round 4:** Critic raises team readiness criteria as too vague ("one engineer with prior experience" is not verifiable). Challenger adds concrete readiness checklist (list of 5 specific skills to assess). Judge panel: incumbent AB-C-D wins 2/3 — critique was valid but the improvement was incremental, not structural.
+**批评者发现 AB 的新弱点：** 没有回滚策略。如果投影损坏或投影逻辑中的 bug 产生了错误的读模型状态，团队如何恢复？事件溯源的理论优势（从事件重放）需要构建并测试重放基础设施。提案假设它存在但没有具体说明。
 
-**Round 5:** Critic challenges projection lag threshold (500ms stated in Round 1 — where does this number come from?). Challenger proposes SLO-driven threshold: measure actual customer behavior, set lag budget based on P95 customer patience. Judge panel: incumbent wins 3/3 — critique is valid as an operational concern but doesn't change the architecture; it's a configuration parameter.
+**生成-C**（AB 的挑战者）添加：明确的投影重置程序（截断读模型 → 从事件 0 重放）、零停机投影升级的蓝绿投影，以及当投影延迟超过阈值时回退到聚合读取的断路器。
 
-**Round 6:** Critic proposes async saga pattern for multi-step workflows (order → payment → warehouse → shipping). Challenger adds saga to the implementation phases. Judge panel: incumbent wins 3/3. Saga was already implied by the event-driven consumer model — the architecture absorbs it without structural change.
+**综合-AB-C** 将 AB 的决策矩阵与 C 的运营手册添加内容合并。
 
----
-
-### Rounds 7–8 — Convergence Achieved
-
-**Round 7:** Incumbent wins 3/3 consecutive. The critic raises observability requirements (distributed tracing across event consumers, event store metrics). The challenger adds an observability checklist. Judge panel unanimous: the addition is operational hygiene, not an architectural objection. Incumbent retains.
-
-**Round 8:** Incumbent wins 3/3 again. Three consecutive unanimous wins — convergence criteria met. Loop exits.
+**评委小组：** AB-C 以 3/3 获胜。新现任。
 
 ---
 
-## Final Converged Architecture
+### 第 3 轮 — 摘要
 
-The surviving design after 8 rounds of adversarial refinement:
+**批评者发现 AB-C 的新弱点：** 没有从当前系统的迁移路径。提案假设是全新开发。如果现有 `orders` 表有 2 年历史记录，团队如何引导事件存储？将历史状态迁移到事件流非常麻烦，通常会产生破坏事件溯源不变性的合成事件（"事件应该反映实际发生的事，而非状态快照"）。
 
-**Core decision:** Event sourcing scoped to the order aggregate. All other domains (inventory, users, payments) on traditional CRUD.
+**生成-D** 用绞杀榕迁移解决了这个问题：并行运行旧系统和事件溯源，新订单通过事件溯源，旧订单保留在遗留系统直到定义的切换日期。过渡期间读模型聚合两个来源。
 
-**Consistency strategy:**
-- Aggregate reads for: order placement confirmation, support team views, payment reconciliation
-- Projection reads for: customer status display, analytics, warehouse feeds
-- Fallback: circuit breaker falls back to aggregate reads if projection lag >500ms
+**综合-AB-C-D** 在架构文档中添加了迁移阶段。
 
-**Operational runbook:**
-- Projection reset: truncate read model → replay from event 0 (tested quarterly)
-- Blue/green projections for zero-downtime projection upgrades
-- Event store metrics: lag, throughput, replay time — all in primary observability dashboard
-
-**Migration path (strangler fig):**
-- Phase 1: New orders flow through event sourcing; legacy orders remain in `orders` table
-- Phase 2: Read model aggregates both sources (event store + legacy table)
-- Phase 3: Backfill legacy orders as synthetic `OrderStateSnapshot` events (clearly labeled, not treated as history)
-- Phase 4: Legacy table read path removed after 90-day parallel run
-
-**Team readiness checklist (must pass before Phase 1):**
-- [ ] At least one engineer can explain projection snapshotting and why it's needed for long-lived aggregates
-- [ ] Team has read and discussed the CQRS + ES chapter of "Implementing Domain-Driven Design"
-- [ ] Projection reset procedure documented and dry-run in staging
-- [ ] Observability dashboards for event lag live in staging
-- [ ] On-call runbook updated with event sourcing failure modes
-
-**Implementation phases:**
-1. Event store schema + basic append/read (1 week)
-2. Order aggregate with event-sourced state (2 weeks)
-3. First projection + read model (1 week)
-4. Projection reset + blue/green infrastructure (1 week)
-5. First downstream consumer (warehouse) migrated (1 week)
-6. Legacy migration (strangler fig Phase 1-2) (2 weeks)
-7. Observability + SLOs (1 week)
-
-**Architecture Decision Record:** The `lineage.md` generated by the reason loop captures every round's winner, the critiques that forced changes, and the final rationale. It functions as the ADR without additional documentation effort.
+**评委小组：** AB-C-D 以 2/3 获胜。新现任。
 
 ---
 
-## Chain Suggestions
+### 第 4-6 轮 — 收敛形成
+
+**第 4 轮：** 批评者指出团队就绪标准太模糊（"一名有先前经验的工程师"无法验证）。挑战者添加了具体的就绪检查清单（5 项要评估的具体技能列表）。评委小组：现任 AB-C-D 以 2/3 获胜——批评有效但改进是增量性的，不是结构性的。
+
+**第 5 轮：** 批评者质疑投影延迟阈值（第 1 轮中声明的 500 毫秒——这个数字从哪里来的？）。挑战者提议 SLO 驱动的阈值：衡量实际客户行为，根据 P95 客户耐心设置延迟预算。评委小组：现任以 3/3 获胜——批评作为运营问题有效，但不改变架构；它是配置参数。
+
+**第 6 轮：** 批评者提议多步工作流的异步 saga 模式（订单 → 支付 → 仓库 → 物流）。挑战者在实现阶段中添加 saga。评委小组：现任以 3/3 获胜。Saga 已经被事件驱动消费者模型隐含——架构吸收它而无需结构性变更。
+
+---
+
+### 第 7-8 轮 — 收敛实现
+
+**第 7 轮：** 现任以 3/3 连续获胜。批评者提出可观测性要求（事件消费者间的分布式追踪、事件存储指标）。挑战者添加了可观测性检查清单。评委小组一致：添加是运营卫生，而非架构异议。现任保持。
+
+**第 8 轮：** 现任再次以 3/3 获胜。连续三次一致获胜——收敛标准满足。循环退出。
+
+---
+
+## 最终收敛架构
+
+经过 8 轮对抗性精炼后存活下来的设计：
+
+**核心决策：** 事件溯源范围限于订单聚合。所有其他域（库存、用户、支付）采用传统 CRUD。
+
+**一致性策略：**
+- 聚合读取用于：下单确认、支持团队视图、支付对账
+- 投影读取用于：客户状态显示、分析、仓库数据流
+- 回退：如果投影延迟 >500 毫秒，断路器回退到聚合读取
+
+**运维手册：**
+- 投影重置：截断读模型 → 从事件 0 重放（每季度测试）
+- 蓝绿投影用于零停机投影升级
+- 事件存储指标：延迟、吞吐量、重放时间——全部在主要可观测性仪表板中
+
+**迁移路径（绞杀榕）：**
+- 阶段 1：新订单通过事件溯源；旧订单保留在 `orders` 表
+- 阶段 2：读模型聚合两个来源（事件存储 + 遗留表）
+- 阶段 3：旧订单回填为 `OrderStateSnapshot` 合成事件（清晰标注，不作为历史记录对待）
+- 阶段 4：90 天并行运行后移除遗留表读路径
+
+**团队就绪检查清单（阶段 1 前必须通过）：**
+- [ ] 至少一名工程师能解释投影快照以及长生命周期聚合为什么需要它
+- [ ] 团队已阅读并讨论《实现领域驱动设计》的 CQRS + ES 章节
+- [ ] 投影重置程序已记录并在测试环境中进行了演习
+- [ ] 事件延迟可观测性仪表板在测试环境中上线
+- [ ] 值班手册已更新，包含事件溯源失败模式
+
+**实现阶段：**
+1. 事件存储模式 + 基本追加/读取（1 周）
+2. 带事件溯源状态的订单聚合（2 周）
+3. 第一个投影 + 读模型（1 周）
+4. 投影重置 + 蓝绿基础设施（1 周）
+5. 第一个下游消费者（仓库）迁移（1 周）
+6. 遗留迁移（绞杀榕阶段 1-2）（2 周）
+7. 可观测性 + SLO（1 周）
+
+**架构决策记录：** reason 循环生成的 `lineage.md` 捕获了每一轮的赢家、迫使变更的批评以及最终理由。它无需额外文档工作就能充当 ADR。
+
+---
+
+## 链式建议
 
 ```
-# After convergence, validate the design
+# 收敛后验证设计
 /autoresearch:predict --chain debug
 Scope: src/orders/**
 Goal: Validate event sourcing proposal from reason loop
 
-# Explore edge cases in the proposed design
+# 探索提议设计中的边缘案例
 /autoresearch:scenario
 Scenario: Event sourcing for order management with hybrid CRUD
 Domain: software
 Depth: deep
 
-# If implementing, plan it out
+# 如果要实施，制定计划
 /autoresearch:reason --chain plan
 Task: Implement the converged event sourcing architecture
 ```
 
 ---
 
-## Key Takeaways
+## 关键收获
 
-**1. Round 1's Version A was good but incomplete — the critic forced the improvement.**
-The initial proposal was reasonable but untestable: no consistency analysis, no alternatives comparison, no team readiness criteria. These aren't nice-to-haves — they're the actual decision inputs. The critic made them mandatory.
+**1. 第 1 轮的版本 A 很好但不完整——批评者迫使了改进。**
+初始提案是合理的，但无法评估：没有一致性分析、没有替代方案比较、没有团队就绪标准。这些不是可有可无的——它们是实际的决策输入。批评者使它们成为必选项。
 
-**2. Synthesis (AB) consistently won because it combined multiple perspectives.**
-Version A had depth. Version B had pragmatism. Neither alone was as strong as the merge. This is the core mechanic of adversarial refinement: generate from different angles, then synthesize. The synthesis isn't an average — it's the union of the strongest parts.
+**2. 综合（AB）持续获胜，因为它结合了多个视角。**
+版本 A 有深度。版本 B 有务实性。两者单独都不如合并后强大。这是对抗性精炼的核心机制：从不同角度生成，然后综合。综合不是平均——而是最强部分的并集。
 
-**3. Convergence took 5 rounds — the first 3 were significant quality jumps, rounds 4–8 were marginal.**
-Rounds 1–3 forced structural changes (consistency strategy, rollback, migration path). Rounds 4–8 added operational detail. The architecture was essentially correct by round 4 — the final rounds were validation, not transformation. This pattern is typical: front-load your iteration budget for architecture decisions, set `Iterations: 6` if operational detail matters less.
+**3. 收敛用了 5 轮——前 3 轮是显著的质量跃升，第 4-8 轮是边际改进。**
+第 1-3 轮迫使了结构性变更（一致性策略、回滚、迁移路径）。第 4-8 轮添加了运维细节。到第 4 轮时架构本质上已经正确——最后几轮是验证，而非转型。这个模式很典型：为架构决策提前投入迭代预算，如果运维细节不那么重要，设置 `Iterations: 6`。
 
-**4. The `lineage.md` file becomes an Architecture Decision Record automatically.**
-Every round is logged: which version won, what the critique was, what changed. The final `lineage.md` contains the full decision history. Share it directly with stakeholders instead of writing a separate ADR document. This is the artifact most teams lose when making architecture decisions under time pressure.
+**4. `lineage.md` 文件自动成为架构决策记录。**
+每一轮都被记录：哪个版本获胜、批评是什么、发生了什么变化。最终的 `lineage.md` 包含完整的决策历史。直接与利益相关者分享，而不是另写 ADR 文档。这是大多数团队在时间压力下做架构决策时丢失的制品。
 
-**5. Judge personas calibrated for the `software` domain caught implementation-specific issues that generic judges would miss.**
-The Architecture Lead persona flagged the missing decision matrix. The Senior Engineer persona flagged projection lag from personal production experience. Generic "evaluator" personas would have scored on clarity and completeness — not on whether the design would survive a real on-call rotation. Domain-specific personas are the mechanism that makes the critique technically grounded.
+**5. 针对 `software` 域校准的评委角色捕获了通用评委会遗漏的实现特定问题。**
+架构负责人角色指出了缺失的决策矩阵。高级工程师角色根据个人生产经验指出了投影延迟问题。通用的"评估者"角色会根据清晰度和完整性打分——而不是根据设计是否能在真实的值班轮换中存活。特定域的角色是使批评在技术上有根基的机制。
 
 ---
 
-## Domain Adaptation
+## 领域适配
 
-The adversarial refinement loop is not specific to software architecture. Change the domain and judge personas to shift what the critic attacks and what the judges value.
+对抗性精炼循环不特定于软件架构。改变领域和评委角色，以改变批评者攻击的内容和评委重视的内容。
 
-**Product strategy — which feature to build next:**
+**产品策略——下一步构建哪个功能：**
 ```
 /autoresearch:reason
 Task: Should we build a native mobile app or optimize the web experience?
 Domain: product
 Iterations: 6
 ```
-The critic will attack market sizing assumptions, competitive dynamics, and resource allocation. Judge personas focus on user value and business impact.
+批评者会攻击市场规模假设、竞争动态和资源分配。评委角色聚焦于用户价值和商业影响。
 
-**Business decisions — pricing model:**
+**商业决策——定价模型：**
 ```
 /autoresearch:reason
 Task: Should we move from per-seat to usage-based pricing?
@@ -277,18 +277,18 @@ Domain: business
 Judges: 5
 Iterations: 8
 ```
-Five judges simulate board-level disagreement. Convergence requires broader consensus — expect more rounds.
+五位评委模拟董事会级别的分歧。收敛需要更广泛的共识——预计会有更多轮次。
 
-**Security approach — authentication architecture:**
+**安全方案——认证架构：**
 ```
 /autoresearch:reason --chain security
 Task: Should we implement passkeys or stick with password + TOTP?
 Domain: security
 Iterations: 6
 ```
-The `--chain security` flag routes the converged design directly into a security audit loop. The reason loop produces the architecture; the security loop attacks it for vulnerabilities.
+`--chain security` 标志将收敛后的设计直接路由到安全审计循环。reason 循环产生架构；security 循环从漏洞角度攻击它。
 
-**Content refinement — technical blog post:**
+**内容精炼——技术博客文章：**
 ```
 /autoresearch:reason
 Task: Draft a technical explanation of event sourcing for engineering candidates
@@ -296,12 +296,12 @@ Domain: content
 Mode: creative
 Iterations: 4
 ```
-In `creative` mode, the critic targets clarity, audience fit, and engagement rather than technical correctness. Fewer iterations needed — content decisions converge faster than architecture decisions.
+在 `creative` 模式下，批评者针对清晰度、受众适配和参与度，而非技术正确性。需要更少的迭代——内容决策比架构决策收敛得更快。
 
 ---
 
 <div align="center">
 
-**[Scenario Guides](README.md)** | **[Chains & Combinations](../chains-and-combinations.md)** | **[Guide Index](../README.md)**
+**[场景指南](README.md)** | **[链式组合](../chains-and-combinations.md)** | **[指南索引](../README.md)**
 
 </div>

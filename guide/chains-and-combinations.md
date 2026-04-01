@@ -1,61 +1,61 @@
-# Chains & Combinations — Multi-Command Pipelines
+# 链式组合 — 多命令流水线
 
-The real power of autoresearch comes from chaining commands together. Each command's output feeds the next. A single `debug` run finds bugs; chaining it with `fix` repairs them automatically. Adding `ship` deploys the result. The context is preserved throughout — no copy-pasting findings between steps.
+autoresearch 的真正威力来自于将命令链接在一起。每个命令的输出作为下一个命令的输入。单次 `debug` 运行可以发现 bug；将其与 `fix` 链接可以自动修复它们。添加 `ship` 则会部署结果。整个过程中上下文得以保留——无需在步骤之间复制粘贴结果。
 
 ---
 
-## Quick Reference Table
+## 快速参考表
 
-| Chain | When to Use |
+| 链式组合 | 适用场景 |
 |-------|-------------|
-| `plan → loop` | Starting a new metric improvement |
-| `debug → fix` | Bug is known, needs finding and fixing |
-| `predict → debug` | Intermittent failures, compound issues |
-| `predict → security` | Pre-deployment security review |
-| `scenario → debug` | Feature works but want edge case coverage |
-| `security → fix → security` | Harden, fix, verify fixes |
-| `loop → ship` | Optimization complete, time to deploy |
-| `scenario → loop` | Discover use cases, then optimize |
-| `debug → fix → ship` | Production issue: find, fix, deploy |
-| `plan → loop → security → ship` | Full feature lifecycle |
-| `scenario → security` | Threat modeling from user scenarios |
-| `fix → loop → ship` | Fix blockers, then improve, then deploy |
-| `predict → scenario,debug,fix,ship` | Full quality pipeline |
-| `learn → security` | New codebase: document it, then audit it |
-| `learn → predict` | Document, then get multi-expert analysis |
-| `learn:check → learn:update` | Check health first, update if stale |
-| `learn → scenario` | Document, then stress-test edge cases |
-| `reason → predict` | Converge on design, then get multi-expert validation |
-| `reason → plan,fix` | Debate approach, then plan and implement |
-| `reason → scenario` | Converge on design, then stress-test edge cases |
-| `predict → reason` | Identify issues, then debate solutions |
-| `scenario → reason` | Discover edge cases, then debate how to handle them |
-| `reason → debug,fix,ship` | Full subjective pipeline: debate → validate → fix → deploy |
+| `plan → loop` | 开始一项新的指标改进 |
+| `debug → fix` | 已知 bug，需要定位并修复 |
+| `predict → debug` | 间歇性故障、复合问题 |
+| `predict → security` | 部署前安全审查 |
+| `scenario → debug` | 功能可用但需要边缘案例覆盖 |
+| `security → fix → security` | 加固、修复、验证修复 |
+| `loop → ship` | 优化完成，准备部署 |
+| `scenario → loop` | 发现用例，然后进行优化 |
+| `debug → fix → ship` | 生产问题：定位、修复、部署 |
+| `plan → loop → security → ship` | 完整功能生命周期 |
+| `scenario → security` | 从用户场景进行威胁建模 |
+| `fix → loop → ship` | 修复阻塞项，然后改进，然后部署 |
+| `predict → scenario,debug,fix,ship` | 完整质量流水线 |
+| `learn → security` | 新代码库：先文档化，再审计 |
+| `learn → predict` | 文档化，然后进行多专家分析 |
+| `learn:check → learn:update` | 先检查健康状况，过时则更新 |
+| `learn → scenario` | 文档化，然后压测边缘案例 |
+| `reason → predict` | 收敛设计，然后进行多专家验证 |
+| `reason → plan,fix` | 辩论方案，然后规划并实施 |
+| `reason → scenario` | 收敛设计，然后压测边缘案例 |
+| `predict → reason` | 识别问题，然后辩论解决方案 |
+| `scenario → reason` | 发现边缘案例，然后辩论如何处理 |
+| `reason → debug,fix,ship` | 完整主观流水线：辩论 → 验证 → 修复 → 部署 |
 
 ---
 
-## Detailed Pipeline Guides
+## 详细流水线指南
 
-### The Debug → Fix Pipeline
+### Debug → Fix 流水线
 
-**When to use:** Something is broken and you want it found AND fixed.
+**适用场景：** 某些东西坏了，你希望找到它并修复它。
 
-**Full config:**
+**完整配置：**
 
 ```
-# Step 1: Find all bugs (15 iterations of investigation)
+# 步骤 1：找出所有 bug（15 次调查迭代）
 /autoresearch:debug
 Scope: src/**/*.ts
 Symptom: Multiple test failures after dependency upgrade
 Iterations: 15
 
-# Step 2: Fix everything found (30 iterations of repairs)
+# 步骤 2：修复所有发现的问题（30 次修复迭代）
 /autoresearch:fix --from-debug
 Guard: npm test
 Iterations: 30
 ```
 
-**Shortcut (auto-transitions from debug to fix):**
+**快捷方式（从 debug 自动过渡到 fix）：**
 
 ```
 /autoresearch:debug --fix
@@ -63,63 +63,63 @@ Scope: src/**/*.ts
 Iterations: 30
 ```
 
-**What happens:**
-1. Debug phase scans the codebase, runs tests/lint/typecheck, investigates each failure with the scientific method
-2. Each iteration tests one hypothesis — confirmed bugs are logged to findings
-3. Fix phase reads the findings, orders repairs by severity and cascade impact
-4. Each fix iteration applies one repair, runs the guard, keeps or reverts
-5. Continues until all findings are resolved or iterations exhausted
+**执行过程：**
+1. Debug 阶段扫描代码库，运行测试/lint/类型检查，用科学方法调查每个失败
+2. 每次迭代测试一个假设——已确认的 bug 记录到 findings
+3. Fix 阶段读取 findings，按严重程度和级联影响排序修复
+4. 每次修复迭代应用一个修复，运行 guard，保留或回滚
+5. 持续直到所有 findings 得到解决或迭代次数耗尽
 
-**Time estimate:** 15 debug + 30 fix iterations ~ 45 minutes for a typical project
+**时间估计：** 15 次 debug + 30 次 fix 迭代 ~ 对典型项目约 45 分钟
 
 ---
 
-### The Scenario → Debug → Fix Pipeline
+### Scenario → Debug → Fix 流水线
 
-**When to use:** You want to discover edge cases, then find bugs in them, then fix them.
+**适用场景：** 你想发现边缘案例，然后在其中找 bug，再修复它们。
 
-**Full config:**
+**完整配置：**
 
 ```
-# Step 1: Discover edge cases (25 iterations)
+# 步骤 1：发现边缘案例（25 次迭代）
 /autoresearch:scenario --domain software --focus edge-cases
 Scenario: User uploads files through the drag-and-drop interface
 Iterations: 25
 
-# Step 2: Hunt bugs in discovered scenarios (15 iterations)
+# 步骤 2：在发现的场景中寻找 bug（15 次迭代）
 /autoresearch:debug
 Scope: src/upload/**/*.ts
 Symptom: Edge cases from scenario exploration — concurrent uploads, large files, network interruptions
 Iterations: 15
 
-# Step 3: Fix what was found (20 iterations)
+# 步骤 3：修复发现的问题（20 次迭代）
 /autoresearch:fix --from-debug
 Guard: npm test
 Iterations: 20
 ```
 
-**What happens:**
-1. Scenario explorer maps the feature space — happy paths, failure modes, edge cases, abuse cases
-2. Findings surface specific risk areas (e.g., "no timeout on stalled uploads")
-3. Debug phase uses scenario findings as targeted symptom hints, skipping generic scans
-4. Fix phase repairs in cascade-safe order
+**执行过程：**
+1. 场景探索器映射功能空间——正常路径、失败模式、边缘案例、滥用案例
+2. 发现结果显示具体风险区域（例如："上传停滞时无超时机制"）
+3. Debug 阶段将场景发现作为有针对性的症状提示，跳过通用扫描
+4. Fix 阶段按级联安全顺序进行修复
 
-**Time estimate:** 25 + 15 + 20 iterations ~ 60 minutes
+**时间估计：** 25 + 15 + 20 次迭代 ~ 60 分钟
 
 ---
 
-### The Plan → Loop → Ship Pipeline
+### Plan → Loop → Ship 流水线
 
-**When to use:** Starting a new improvement initiative from scratch.
+**适用场景：** 从零开始启动一项新的改进计划。
 
-**Full config:**
+**完整配置：**
 
 ```
-# Step 1: Figure out the right config
+# 步骤 1：确定正确的配置
 /autoresearch:plan
 Goal: Improve API response times across all endpoints
 
-# Step 2: Run the loop (plan wizard gives you the exact config)
+# 步骤 2：运行循环（plan 向导给出精确配置）
 /autoresearch
 Iterations: 50
 Goal: Reduce p95 API response time to under 100ms
@@ -128,78 +128,78 @@ Metric: p95 latency in ms (lower is better)
 Verify: npm run bench:api | grep "p95"
 Guard: npm test
 
-# Step 3: Ship the improvements
+# 步骤 3：发布改进成果
 /autoresearch:ship --type code-pr --auto
 ```
 
-**What happens:**
-1. Plan wizard detects your tech stack, suggests scope/metric/verify command, runs a dry-run to confirm baseline
-2. Loop iterates — each experiment tries one change, measures the metric, keeps if improved, reverts if not
-3. Ship workflow verifies readiness (tests, types, lint, build), creates a PR with context from loop history
+**执行过程：**
+1. Plan 向导检测你的技术栈，建议 scope/metric/verify 命令，运行 dry-run 确认基线
+2. Loop 进行迭代——每次实验尝试一项改变，测量指标，改善则保留，否则回滚
+3. Ship 工作流验证就绪状态（测试、类型、lint、构建），结合循环历史上下文创建 PR
 
-**Time estimate:** Plan (interactive, ~5 min) + 50 iterations (varies) + Ship (5 min)
+**时间估计：** Plan（交互式，约 5 分钟）+ 50 次迭代（时间不定）+ Ship（5 分钟）
 
 ---
 
-### The Security → Fix → Ship Pipeline
+### Security → Fix → Ship 流水线
 
-**When to use:** Pre-release security hardening.
+**适用场景：** 发布前安全加固。
 
-**Full config:**
+**完整配置：**
 
 ```
-# Step 1: Find vulnerabilities (15 iterations)
+# 步骤 1：发现漏洞（15 次迭代）
 /autoresearch:security
 Scope: src/**/*.ts
 Iterations: 15
 
-# Step 2: Auto-fix Critical and High findings (20 iterations)
+# 步骤 2：自动修复 Critical 和 High 级别发现（20 次迭代）
 /autoresearch:fix --from-debug
 Guard: npm test
 Iterations: 20
 
-# Step 3: Re-audit to confirm fixes (10 iterations)
+# 步骤 3：重新审计确认修复（10 次迭代）
 /autoresearch:security --diff
 Iterations: 10
 
-# Step 4: Ship when clean
+# 步骤 4：干净后发布
 /autoresearch:ship --type code-release
 ```
 
-**Shortcut (combined: audit + auto-fix + CI gate):**
+**快捷方式（组合：审计 + 自动修复 + CI 门控）：**
 
 ```
 /autoresearch:security --fix --fail-on critical
 Iterations: 25
 ```
 
-**What happens:**
-1. Security audit builds a STRIDE threat model, walks OWASP Top 10, logs every finding with code evidence
-2. Fix phase reads security findings, orders by severity (Critical first), repairs each
-3. Re-audit (`--diff`) only checks files touched since last audit — confirms patches landed
-4. Ship workflow runs final readiness check before deploy
+**执行过程：**
+1. 安全审计构建 STRIDE 威胁模型，遍历 OWASP Top 10，记录每个发现及代码证据
+2. Fix 阶段读取安全发现，按严重程度排序（Critical 优先），逐一修复
+3. 重新审计（`--diff`）只检查自上次审计以来修改的文件——确认补丁已生效
+4. Ship 工作流在部署前运行最终就绪检查
 
-**Time estimate:** 15 + 20 + 10 iterations + ship ~ 75 minutes
+**时间估计：** 15 + 20 + 10 次迭代 + ship ~ 75 分钟
 
 ---
 
-### The Full Development Lifecycle
+### 完整开发生命周期
 
-**When to use:** Building a feature from conception to shipping.
+**适用场景：** 从构思到发布构建一个功能。
 
-**Full config:**
+**完整配置：**
 
 ```
-# 1. Explore scenarios and edge cases
+# 1. 探索场景和边缘案例
 /autoresearch:scenario --domain software --depth deep
 Scenario: New payment processing feature with multiple providers
 Iterations: 30
 
-# 2. Plan the improvement approach
+# 2. 规划改进方案
 /autoresearch:plan
 Goal: Implement payment processing with 95%+ test coverage
 
-# 3. Build iteratively with test coverage as metric
+# 3. 以测试覆盖率为指标迭代构建
 /autoresearch
 Iterations: 50
 Goal: Increase payment module test coverage to 95%
@@ -207,38 +207,38 @@ Scope: src/payments/**/*.ts, src/payments/**/*.test.ts
 Metric: coverage % (higher is better)
 Verify: npm test -- --coverage --collectCoverageFrom='src/payments/**' | grep "All files"
 
-# 4. Security audit the payment code
+# 4. 审计支付代码的安全性
 /autoresearch:security
 Scope: src/payments/**/*.ts
 Focus: Payment processing, PCI DSS, data encryption
 Iterations: 15
 
-# 5. Fix any security findings
+# 5. 修复安全发现
 /autoresearch:fix --from-debug
 Guard: npm test
 Iterations: 20
 
-# 6. Ship it
+# 6. 发布
 /autoresearch:ship --type code-pr
 ```
 
-**What happens:**
-1. Scenario explorer maps the full feature space before a line of code is written
-2. Plan wizard generates the exact loop config based on scenario findings
-3. Loop builds the feature iteratively, each commit improving coverage
-4. Security audit validates the implementation against payment-specific threats (PCI DSS, encryption, injection)
-5. Fix resolves any findings with tests-as-guard to prevent regressions
-6. Ship packages everything into a PR with full context
+**执行过程：**
+1. 场景探索器在编写一行代码之前就映射完整功能空间
+2. Plan 向导根据场景发现生成精确的循环配置
+3. Loop 迭代构建功能，每次提交提高覆盖率
+4. 安全审计针对支付特定威胁（PCI DSS、加密、注入）验证实现
+5. Fix 以测试为 guard 解决任何发现，防止回归
+6. Ship 将所有内容打包成附带完整上下文的 PR
 
-**Time estimate:** 30 + 50 + 15 + 20 iterations + plan/ship overhead ~ 3-4 hours
+**时间估计：** 30 + 50 + 15 + 20 次迭代 + plan/ship 开销 ~ 3-4 小时
 
 ---
 
-### The Predict → Debug Pipeline (NEW in v1.7.0)
+### Predict → Debug 流水线（v1.7.0 新增）
 
-**When to use:** Intermittent failures, "works on my machine" bugs, compound issues.
+**适用场景：** 间歇性故障、"在我机器上能跑"的 bug、复合问题。
 
-**Full config:**
+**完整配置：**
 
 ```
 /autoresearch:predict --chain debug
@@ -246,24 +246,24 @@ Scope: src/auth/**
 Goal: Investigate intermittent 500 errors
 ```
 
-**What happens:**
-1. 5 personas analyze auth code independently (Architecture Reviewer, Security Analyst, Performance Engineer, Reliability Engineer, Devil's Advocate)
-2. Debate phase: each persona presents their hypothesis with supporting evidence
-3. Consensus: ranked hypothesis queue (e.g., connection pool 60%, race condition 25%, infra 15%)
-4. Debug loop tests hypotheses in priority order — finds root cause in 2-4 iterations instead of 10+
+**执行过程：**
+1. 5 个角色独立分析 auth 代码（架构审查员、安全分析师、性能工程师、可靠性工程师、魔鬼代言人）
+2. 辩论阶段：每个角色提出假设并提供支持证据
+3. 共识：带排名的假设队列（例如连接池 60%、竞态条件 25%、基础设施 15%）
+4. Debug 循环按优先级顺序测试假设——2-4 次迭代找到根本原因，而非 10 次以上
 
-**Without predict:** Claude guesses → tests → wrong → guesses again → 10 iterations to root cause.
-**With predict:** 5 experts debate → ranked hypotheses → debug tests in order → 2-3 iterations to root cause.
+**没有 predict：** Claude 猜测 → 测试 → 错误 → 再猜测 → 10 次迭代才找到根本原因。
+**有 predict：** 5 位专家辩论 → 带排名的假设 → debug 按顺序测试 → 2-3 次迭代找到根本原因。
 
-**Time estimate:** Predict phase (~5 min) + 5-10 debug iterations ~ 20 minutes total
+**时间估计：** Predict 阶段（约 5 分钟）+ 5-10 次 debug 迭代 ~ 总计 20 分钟
 
 ---
 
-### The Predict → Security Pipeline (NEW in v1.7.0)
+### Predict → Security 流水线（v1.7.0 新增）
 
-**When to use:** Pre-deployment security review, compliance audits.
+**适用场景：** 部署前安全审查、合规审计。
 
-**Full config:**
+**完整配置：**
 
 ```
 /autoresearch:predict --adversarial --chain security
@@ -271,24 +271,24 @@ Scope: src/api/**, src/auth/**
 Goal: Security audit before production deploy
 ```
 
-**What happens:**
-1. Adversarial persona set: Red Team Attacker finds exploits, Blue Team Defender validates defenses, Insider Threat examines privilege escalation, Supply Chain Analyst audits dependencies, Judge evaluates evidence quality
-2. Debate surfaces multi-step attack chains, not just individual vulnerabilities
-3. Attack vectors ranked by exploitability
-4. Security audit starts with pre-ranked vectors instead of walking the OWASP checklist sequentially
+**执行过程：**
+1. 对抗性角色集：红队攻击者发现漏洞，蓝队防御者验证防御，内部威胁检查权限提升，供应链分析师审计依赖，法官评估证据质量
+2. 辩论揭示多步攻击链，而不仅仅是单个漏洞
+3. 攻击向量按可利用性排名
+4. 安全审计从预排名的向量开始，而非顺序遍历 OWASP 清单
 
-**Without predict:** Single agent walks OWASP checklist → finds individual vulnerabilities.
-**With predict:** 5 adversarial personas find multi-step attack chains → security validates each with code evidence.
+**没有 predict：** 单个代理遍历 OWASP 清单 → 发现单个漏洞。
+**有 predict：** 5 个对抗性角色发现多步攻击链 → 安全以代码证据逐一验证。
 
-**Time estimate:** Predict phase (~5 min) + 15 security iterations ~ 35 minutes
+**时间估计：** Predict 阶段（约 5 分钟）+ 15 次 security 迭代 ~ 35 分钟
 
 ---
 
-### The Full Predict Pipeline (NEW in v1.7.0)
+### 完整 Predict 流水线（v1.7.0 新增）
 
-**When to use:** New feature launch, major release, zero-context-loss quality pipeline.
+**适用场景：** 新功能发布、重大版本、零上下文丢失的质量流水线。
 
-**Full config:**
+**完整配置：**
 
 ```
 /autoresearch:predict --chain scenario,debug,security,fix,ship
@@ -296,23 +296,23 @@ Scope: src/**
 Goal: Full quality pipeline before release
 ```
 
-**What happens:**
-1. **Predict** — Multi-perspective analysis, ranked findings, risk areas identified
-2. **Scenario** — Generate edge cases and failure modes from predict findings
-3. **Debug** — Hunt bugs in identified risk areas using findings as targeted hints
-4. **Security** — Audit attack vectors from predict's adversarial analysis
-5. **Fix** — Fix everything found, cascade-aware ordering (root causes before downstream effects)
-6. **Ship** — Deploy with confidence, informed by all prior stages
+**执行过程：**
+1. **Predict** — 多视角分析，发现结果排名，识别风险区域
+2. **Scenario** — 从 predict 发现生成边缘案例和失败模式
+3. **Debug** — 利用发现作为有针对性的提示，在识别出的风险区域中寻找 bug
+4. **Security** — 审计来自 predict 对抗性分析的攻击向量
+5. **Fix** — 修复所有发现，按级联感知排序（根本原因在下游效应之前）
+6. **Ship** — 在所有前序阶段信息指导下自信部署
 
-**Time estimate:** Full pipeline ~ 2-3 hours for a medium codebase
+**时间估计：** 完整流水线 ~ 对中型代码库约 2-3 小时
 
 ---
 
-### The Learn Pipeline
+### Learn 流水线
 
-Documentation is the foundation — learn the codebase first, then chain to specialized commands.
+文档是基础——先了解代码库，然后链接到专门命令。
 
-**Learn → Security:**
+**Learn → Security：**
 
 ```
 /autoresearch:learn --mode init --depth deep
@@ -320,101 +320,101 @@ Documentation is the foundation — learn the codebase first, then chain to spec
 Iterations: 15
 ```
 
-First pass: generate comprehensive docs. Second pass: security audit uses the docs as context to find blind spots faster.
+第一轮：生成综合文档。第二轮：安全审计使用文档作为上下文，更快找到盲点。
 
-**Learn → Predict → Debug:**
+**Learn → Predict → Debug：**
 
 ```
 /autoresearch:learn --mode update
 /autoresearch:predict --chain debug
 ```
 
-Update docs, then predict issues from multiple expert angles, then debug the most likely ones.
+更新文档，然后从多个专家角度预测问题，然后调试最可能的问题。
 
-**Check → Update (Conditional):**
+**Check → Update（条件性）：**
 
 ```
 /autoresearch:learn --mode check
-# If report says "Stale" or "Needs attention":
+# 如果报告显示"过期"或"需要关注"：
 /autoresearch:learn --mode update
 ```
 
-Lightweight health check before committing to a full update cycle. Saves time when docs are already fresh.
+在进行完整更新周期之前做轻量级健康检查。当文档已经是最新的时候节省时间。
 
 ---
 
-### The Reason → Predict → Fix Pipeline
+### Reason → Predict → Fix 流水线
 
-**When to use:** Subjective design decision that needs empirical validation.
+**适用场景：** 需要实证验证的主观设计决策。
 
-**Full config:**
+**完整配置：**
 
 ```
-# Step 1: Adversarially refine the architecture proposal
+# 步骤 1：对抗性地完善架构提案
 /autoresearch:reason --chain predict,fix
 Task: Design the caching strategy for our high-traffic API
 Domain: software
 Iterations: 6
 ```
 
-**What happens:**
-1. **Reason** (6 rounds): Generates, critiques, and synthesizes caching proposals. Blind judges converge on the strongest design.
-2. **Predict** (auto): 5 expert personas independently stress-test the converged design. May find issues judges missed.
-3. **Fix** (auto): Implements fixes for any issues predict confirmed.
+**执行过程：**
+1. **Reason**（6 轮）：生成、批评并综合缓存方案。盲审法官收敛到最强的设计。
+2. **Predict**（自动）：5 位专家角色独立压测收敛后的设计。可能发现法官遗漏的问题。
+3. **Fix**（自动）：为 predict 确认的任何问题实施修复。
 
-**The key principle:** Reason's blind judges are a subjective fitness function — they determine what's "best" when no metric exists. Predict's expert personas then validate empirically. If predict disproves reason's consensus, the empirical evidence wins.
+**核心原则：** Reason 的盲审法官是主观适应度函数——在没有指标时决定什么是"最好的"。Predict 的专家角色然后进行实证验证。如果 predict 推翻了 reason 的共识，实证证据获胜。
 
 ---
 
-## Shortcut Flags
+## 快捷标志
 
-These flags collapse multi-step chains into a single command:
+这些标志将多步链压缩为单个命令：
 
-| Flag | Effect |
+| 标志 | 效果 |
 |------|--------|
-| `debug --fix` | Debug phase auto-transitions to fix when done, no manual step needed |
-| `security --fix` | Auto-fix Critical/High findings immediately after audit |
-| `fix --from-debug` | Fix phase reads previous debug findings instead of re-scanning |
-| `predict --chain` | Auto-chains predict output into the specified next command(s) |
-| `security --diff` | Only audit files changed since last security run |
-| `security --fail-on critical` | Exit non-zero for CI/CD gating on critical findings |
+| `debug --fix` | Debug 阶段完成后自动过渡到 fix，无需手动步骤 |
+| `security --fix` | 审计后立即自动修复 Critical/High 发现 |
+| `fix --from-debug` | Fix 阶段读取之前的 debug 发现，而不重新扫描 |
+| `predict --chain` | 将 predict 输出自动链接到指定的下一个命令 |
+| `security --diff` | 只审计自上次安全运行以来更改的文件 |
+| `security --fail-on critical` | 对 CI/CD 门控中的 critical 发现返回非零退出码 |
 
-**Combining flags:**
+**组合标志：**
 
 ```bash
-# Delta security + auto-fix + CI gate in one command
+# 增量安全 + 自动修复 + CI 门控，一条命令完成
 /autoresearch:security --diff --fix --fail-on critical --iterations 15
 
-# Quick overnight full pipeline
+# 快速整夜完整流水线
 /autoresearch:predict --chain scenario,debug,security,fix,ship
 
-# Controlled debug-then-fix sprint (45 iterations total)
+# 受控的 debug-then-fix 冲刺（共 45 次迭代）
 /autoresearch:debug --fix
 Iterations: 45
 ```
 
 ---
 
-## Building Custom Chains
+## 构建自定义链
 
-Think about chains in terms of **what each command produces** and **what the next command consumes**:
+以**每个命令产出什么**和**下一个命令消耗什么**来思考链式组合：
 
 ```
-predict  →  ranked findings, risk areas, hypothesis queue
-scenario →  edge cases, failure modes, use case map
-debug    →  bug list with file:line evidence, severity ratings
-security →  vulnerability list with OWASP/STRIDE tags
-fix      →  repaired code, guard-verified
-loop     →  metric improvement, committed changes
-ship     →  PR/release/deployment artifact
+predict  →  带排名的发现、风险区域、假设队列
+scenario →  边缘案例、失败模式、用例地图
+debug    →  带文件:行号证据和严重程度评级的 bug 列表
+security →  带 OWASP/STRIDE 标签的漏洞列表
+fix      →  修复后的代码，经 guard 验证
+loop     →  指标改进，已提交的变更
+ship     →  PR/发布/部署制品
 ```
 
-**Design rule:** each stage's output should sharpen the next stage's input. If debug findings are vague, security won't have enough context to focus. If scenario only maps happy paths, debug won't know where to look.
+**设计规则：** 每个阶段的输出应该使下一个阶段的输入更精准。如果 debug 发现模糊，security 就没有足够的上下文来聚焦。如果 scenario 只映射正常路径，debug 就不知道该往哪里看。
 
-**Common custom chains:**
+**常见自定义链：**
 
 ```bash
-# Scraper hardening: discover what breaks, then fix it
+# 爬虫加固：发现什么会损坏，然后修复它
 /autoresearch:scenario --domain software --focus edge-cases
 Scenario: Web scraper hits anti-bot measures and rate limits
 
@@ -425,7 +425,7 @@ Symptom: Edge cases from scenario — CAPTCHAs, IP blocking, infinite scroll
 /autoresearch:fix --from-debug
 Guard: python -m pytest tests/scrapers/
 
-# Content pipeline: optimize then publish
+# 内容流水线：优化然后发布
 /autoresearch
 Iterations: 25
 Goal: Maximize SEO score for blog post
@@ -437,28 +437,28 @@ Type: content
 
 ---
 
-## Chain Decision Flowchart
+## 链式决策流程图
 
 ```
-                    START
+                    开始
                       |
           +-----------+-----------+
           |           |           |
-    Something      Need edge    Starting
-     broken?       cases?        fresh?
+    有什么      需要边缘      从头
+    坏了？       案例？      开始？
           |           |           |
         debug      scenario     plan
           |           |           |
          fix         debug      loop
           |           |           |
-      (optional)     fix         |
+      （可选）        fix         |
          ship         |         ship
                      ship
                       |
           +-----------+-----------+
           |           |           |
-    Need          Pre-deploy    Full
-   security?       review?    pipeline?
+    需要          部署前        完整
+   安全？         审查？      流水线？
           |           |           |
        security    predict    predict
           |      --adversarial    |
@@ -470,32 +470,32 @@ Type: content
          ship        ship
 ```
 
-**Quick decision guide:**
+**快速决策指南：**
 
 ```
-Something broken?          → debug → fix → ship
-Need edge cases?           → scenario → debug → fix
-Need security?             → predict --adversarial → security → fix → ship
-Starting fresh?            → plan → loop → ship
-Full pipeline?             → predict → scenario,debug,security,fix,ship
-Production incident?       → predict --chain debug → fix → ship
-Compliance audit?          → security → fix → security --diff → ship
-Post-upgrade breakage?     → predict --chain fix → ship
+有东西坏了？               → debug → fix → ship
+需要边缘案例？             → scenario → debug → fix
+需要安全？                 → predict --adversarial → security → fix → ship
+从头开始？                 → plan → loop → ship
+完整流水线？               → predict → scenario,debug,security,fix,ship
+生产事故？                 → predict --chain debug → fix → ship
+合规审计？                 → security → fix → security --diff → ship
+升级后损坏？               → predict --chain fix → ship
 ```
 
 ---
 
-## Context Preservation Across Stages
+## 跨阶段上下文保留
 
-A key benefit of chaining: context flows forward automatically.
+链式组合的一个关键优势：上下文自动向前传递。
 
-- `debug` writes findings to `debug-results.tsv` — `fix --from-debug` reads it
-- `predict` writes analysis to `codebase-analysis.md` — downstream stages read it
-- `security` writes audit to `security/` folder — `security --diff` diffs against it
-- `ship` reads the full git history to understand what changed and why
+- `debug` 将发现写入 `debug-results.tsv` — `fix --from-debug` 读取它
+- `predict` 将分析写入 `codebase-analysis.md` — 下游阶段读取它
+- `security` 将审计写入 `security/` 文件夹 — `security --diff` 与之对比
+- `ship` 读取完整的 git 历史，了解什么改变了，为什么改变
 
-You never need to summarize one stage's output and paste it into the next. The chain does it for you.
+你永远不需要总结一个阶段的输出然后粘贴到下一个阶段。链式组合会自动完成。
 
 ---
 
-*Related: [getting-started.md](./getting-started.md) · [autoresearch.md](./autoresearch.md) · [autoresearch-debug.md](./autoresearch-debug.md)*
+*相关：[getting-started.md](./getting-started.md) · [autoresearch.md](./autoresearch.md) · [autoresearch-debug.md](./autoresearch-debug.md)*

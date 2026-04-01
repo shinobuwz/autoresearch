@@ -1,10 +1,10 @@
-# /autoresearch:fix — The Error Crusher
+# /autoresearch:fix — 错误终结者
 
-Takes a broken state and iteratively repairs it. ONE fix per iteration. Atomic, committed, verified, and auto-reverted on failure. Stops automatically when error count hits zero — even in unbounded mode. Feed it a failing CI pipeline, a pile of type errors, or the findings from a debug session, and it works through the backlog methodically until the codebase is green.
+接收一个处于故障状态的代码库，并迭代修复。每次迭代一个修复，原子性提交、经过验证，失败时自动回滚。当错误数量降至零时自动停止——即便在无边界模式下也如此。将失败的 CI 流水线、一堆类型错误或调试会话的发现交给它，它会有条不紊地处理积压问题，直至代码库恢复绿色。
 
 ---
 
-## How It Works — 5-Step Process Per Iteration
+## 工作原理 — 每次迭代的 5 步流程
 
 ```
 Step 1  DETECT      Auto-detect failures across all categories
@@ -20,91 +20,91 @@ Step 5  KEEP / REVERT
                     Loop continues until error count = 0 or iterations exhausted
 ```
 
-Auto-stop: when all detectable errors reach zero, the loop exits cleanly — no wasted iterations.
+自动停止：当所有可检测错误归零时，循环干净退出——不浪费迭代次数。
 
 ---
 
-## Priority Order
+## 优先级顺序
 
-| Priority | Category | Examples |
+| 优先级 | 类别 | 示例 |
 |----------|----------|---------|
-| 1 — Blocker | `build` | Compilation failure, missing import, syntax error |
-| 2 — Required | `test` | Failing unit/integration tests |
-| 2 — Required | `type` | TypeScript tsc errors, mypy violations, Rust type errors |
-| 3 — Polish | `lint` | ESLint, pylint, clippy, go vet violations |
-| 4 — Advisory | `warning` | Deprecation warnings, unused variables |
+| 1 — Blocker | `build` | 编译失败、缺少导入、语法错误 |
+| 2 — Required | `test` | 失败的单元/集成测试 |
+| 2 — Required | `type` | TypeScript tsc 错误、mypy 违规、Rust 类型错误 |
+| 3 — Polish | `lint` | ESLint、pylint、clippy、go vet 违规 |
+| 4 — Advisory | `warning` | 弃用警告、未使用变量 |
 
-Fixing build errors first is deliberate — many type and test errors are cascade failures from a broken build. Resolving the root cause can eliminate dozens of downstream errors in a single iteration.
+先修复构建错误是有意为之——许多类型错误和测试错误是由构建故障引发的级联失败。解决根本原因往往能在一次迭代中消除数十个下游错误。
 
 ---
 
-## All Flags
+## 所有标志位
 
-| Flag | Purpose | Example |
+| 标志位 | 用途 | 示例 |
 |------|---------|---------|
-| `--target <command>` | Explicit verify command (overrides auto-detect) | `--target "tsc --noEmit"` |
-| `--guard <command>` | Safety command that must always pass | `--guard "npm test"` |
-| `--category <type>` | Only fix specific category: `test`, `type`, `lint`, `build` | `--category type` |
-| `--from-debug` | Read findings from latest `/autoresearch:debug` session | `--from-debug` |
+| `--target <command>` | 显式验证命令（覆盖自动检测） | `--target "tsc --noEmit"` |
+| `--guard <command>` | 必须始终通过的安全命令 | `--guard "npm test"` |
+| `--category <type>` | 仅修复特定类别：`test`、`type`、`lint`、`build` | `--category type` |
+| `--from-debug` | 从最新的 `/autoresearch:debug` 会话读取发现结果 | `--from-debug` |
 
-Flags can be combined: `--category type --guard "npm test"` fixes only type errors while keeping tests green.
-
----
-
-## Anti-Patterns It Avoids
-
-The fixer will never take these shortcuts — they suppress errors rather than fix them:
-
-- Never adds `@ts-ignore` or `eslint-disable` comments
-- Never uses `any` type to bypass type errors
-- Never deletes failing tests to make the suite pass
-- Never suppresses lint warnings with inline disable comments
-- Never uses empty `catch` blocks to swallow errors
-- Never lowers strictness thresholds (e.g., loosening tsconfig, disabling lint rules)
-- Never marks tests as `.skip` or `.todo` to avoid failure
-
-If a fix cannot be made cleanly, the iteration is reverted and logged to `blocked.md` for manual review.
+标志位可以组合使用：`--category type --guard "npm test"` 仅修复类型错误，同时保持测试通过。
 
 ---
 
-## Examples
+## 规避的反模式
 
-### 1. Auto-detect and fix everything
+修复器永远不会采用以下捷径——它们是在压制错误而非修复：
+
+- 永远不添加 `@ts-ignore` 或 `eslint-disable` 注释
+- 永远不使用 `any` 类型绕过类型错误
+- 永远不删除失败的测试来让测试套件通过
+- 永远不用内联禁用注释压制 lint 警告
+- 永远不使用空的 `catch` 块吞掉错误
+- 永远不降低严格性阈值（例如放宽 tsconfig、禁用 lint 规则）
+- 永远不将测试标记为 `.skip` 或 `.todo` 以规避失败
+
+如果无法干净地完成修复，该次迭代会被回滚并记录到 `blocked.md` 以供人工审查。
+
+---
+
+## 示例
+
+### 1. 自动检测并修复一切
 
 ```
 /autoresearch:fix
 ```
 
-Auto-detects what's broken (build, tests, types, lint), prioritizes by severity, and fixes ONE thing per iteration until zero errors remain.
+自动检测故障（构建、测试、类型、lint），按严重程度排序，每次迭代修复一处，直至错误归零。
 
-### 2. Fix only test failures
+### 2. 仅修复测试失败
 
 ```
 /autoresearch:fix --category test
 Iterations: 20
 ```
 
-Ignores type errors and lint — focuses exclusively on making the test suite green.
+忽略类型错误和 lint——专注于让测试套件变绿。
 
-### 3. Fix only type errors
+### 3. 仅修复类型错误
 
 ```
 /autoresearch:fix --category type
 Iterations: 25
 ```
 
-Targets TypeScript (`tsc --noEmit`) or language-appropriate type checker. Leaves lint and tests untouched.
+针对 TypeScript（`tsc --noEmit`）或语言对应的类型检查器。不修改 lint 和测试。
 
-### 4. Fix only lint errors
+### 4. 仅修复 lint 错误
 
 ```
 /autoresearch:fix --category lint
 Iterations: 15
 ```
 
-Works through ESLint, pylint, or equivalent — one violation per iteration, auto-reverted if a fix breaks tests.
+逐一处理 ESLint、pylint 或同类工具的违规——每次迭代一个，若修复导致测试失败则自动回滚。
 
-### 5. Fix build failures
+### 5. 修复构建失败
 
 ```
 /autoresearch:fix --category build
@@ -112,9 +112,9 @@ Guard: npm test
 Iterations: 10
 ```
 
-Compilation errors only. Guard ensures tests stay green as each build fix lands.
+仅处理编译错误。Guard 确保每个构建修复落地时测试仍然通过。
 
-### 6. Fix from debug findings
+### 6. 从调试发现中修复
 
 ```
 # Step 1: Hunt bugs
@@ -128,9 +128,9 @@ Guard: npm test
 Iterations: 30
 ```
 
-Reads the findings from the latest debug session and works through them by severity (Critical first). Shortcut: `/autoresearch:debug --fix`.
+读取最新调试会话的发现结果，按严重程度（Critical 优先）逐一处理。快捷方式：`/autoresearch:debug --fix`。
 
-### 7. Fix with guard to prevent regressions
+### 7. 使用 guard 防止回退的修复
 
 ```
 /autoresearch:fix
@@ -138,9 +138,9 @@ Target: tsc --noEmit
 Guard: npm test
 ```
 
-Fixes type errors while ensuring the test suite never regresses. Every candidate fix must pass both verify and guard before it's kept.
+在修复类型错误的同时确保测试套件不回退。每个候选修复必须同时通过 verify 和 guard 才会被保留。
 
-### 8. Fix specific target — mypy (Python)
+### 8. 指定目标——mypy（Python）
 
 ```
 /autoresearch:fix --target "mypy app/ --strict"
@@ -148,9 +148,9 @@ Guard: pytest
 Iterations: 25
 ```
 
-Runs mypy in strict mode as the verify command. Each iteration fixes one mypy violation. Guard ensures pytest stays green.
+以严格模式的 mypy 作为验证命令。每次迭代修复一个 mypy 违规，Guard 确保 pytest 保持通过。
 
-### 9. Fix Python type errors
+### 9. 修复 Python 类型错误
 
 ```
 /autoresearch:fix --category type
@@ -159,9 +159,9 @@ Guard: pytest
 Iterations: 20
 ```
 
-Combined: category filter narrows focus, explicit target points to mypy, guard keeps the test suite clean.
+组合使用：类别过滤缩小焦点，显式目标指向 mypy，guard 保持测试套件干净。
 
-### 10. Fix Go staticcheck
+### 10. 修复 Go staticcheck
 
 ```
 /autoresearch:fix --target "go vet ./... && staticcheck ./..."
@@ -169,9 +169,9 @@ Guard: go test ./...
 Iterations: 15
 ```
 
-Runs both `go vet` and `staticcheck` as a single verify command. Fixes one violation per iteration while keeping tests passing.
+将 `go vet` 和 `staticcheck` 合并为单个验证命令。每次迭代修复一个违规，同时保持测试通过。
 
-### 11. Fix Rust clippy warnings
+### 11. 修复 Rust clippy 警告
 
 ```
 /autoresearch:fix --target "cargo clippy -- -D warnings"
@@ -179,9 +179,9 @@ Guard: cargo test
 Iterations: 20
 ```
 
-Treats every clippy warning as an error (`-D warnings`). Auto-reverts any fix that introduces new warnings or breaks tests.
+将每个 clippy 警告视为错误（`-D warnings`）。自动回滚任何引入新警告或导致测试失败的修复。
 
-### 12. Fix CI/CD pipeline
+### 12. 修复 CI/CD 流水线
 
 ```
 /autoresearch:fix
@@ -189,11 +189,11 @@ Target: gh run view --log-failed
 Scope: .github/workflows/*.yml
 ```
 
-Reads CI failure logs from GitHub Actions and fixes workflow configuration errors. Useful after dependency upgrades or runner changes.
+从 GitHub Actions 读取 CI 失败日志并修复工作流配置错误。在依赖升级或运行器变更后特别有用。
 
 ---
 
-## Example Session Output
+## 示例会话输出
 
 ```
 > /autoresearch:fix
@@ -223,9 +223,9 @@ Blocked: 1 (circular dependency — escalated to /autoresearch:debug)
 
 ---
 
-## Chain Patterns
+## 链式调用模式
 
-### debug → fix (find and repair)
+### debug → fix（查找并修复）
 
 ```bash
 # Step 1: Find all bugs
@@ -243,7 +243,7 @@ Iterations: 30
 Iterations: 30
 ```
 
-### security → fix (pre-release hardening)
+### security → fix（发版前加固）
 
 ```bash
 # Step 1: Find vulnerabilities
@@ -264,7 +264,7 @@ Iterations: 10
 /autoresearch:ship --type code-release
 ```
 
-### predict → fix (proactive hardening)
+### predict → fix（主动加固）
 
 ```bash
 # Step 1: Find edge cases before they hit production
@@ -280,7 +280,7 @@ Symptom: Edge cases from scenario — concurrent uploads, large files, network d
 Guard: npm test
 ```
 
-### fix → ship (green to deployed)
+### fix → ship（绿色即部署）
 
 ```bash
 # Step 1: Fix everything
@@ -294,45 +294,45 @@ Iterations: 30
 
 ---
 
-## Output Structure
+## 输出结构
 
-Every fix session creates a structured folder:
+每次修复会话创建一个结构化文件夹：
 
 ```
 fix/
 └── 260318-1045-fix-type-errors-auth-module/
-    ├── fix-results.tsv     Iteration log: fix attempted, delta, status (KEEP/DISCARD)
-    ├── summary.md          Final error counts, baseline vs final, kept/discarded stats
-    └── blocked.md          Fixes that couldn't be made cleanly — manual review needed
+    ├── fix-results.tsv     迭代日志：尝试的修复、delta、状态（KEEP/DISCARD）
+    ├── summary.md          最终错误数、基线与最终对比、保留/丢弃统计
+    └── blocked.md          无法干净修复的项目——需要人工审查
 ```
 
-### fix-results.tsv columns
+### fix-results.tsv 列说明
 
-| Column | Description |
+| 列 | 描述 |
 |--------|-------------|
-| iteration | Iteration number |
-| file | File changed |
-| description | What was fixed |
-| error_delta | Change in error count (negative = improvement) |
+| iteration | 迭代编号 |
+| file | 修改的文件 |
+| description | 修复内容 |
+| error_delta | 错误数变化（负值表示改善） |
 | guard_status | pass / fail / skip |
 | status | KEEP / DISCARD / REWORK |
 
 ### blocked.md
 
-Entries in `blocked.md` are fixes the loop attempted but could not resolve cleanly — typically circular dependencies, missing type definitions requiring a dependency install, or errors requiring architectural decisions. These are escalated for manual review or a follow-up `/autoresearch:debug` session.
+`blocked.md` 中的条目是循环尝试但无法干净解决的修复——通常是循环依赖、需要安装依赖才能解决的缺失类型定义，或需要架构决策的错误。这些项目会被上报进行人工审查或后续的 `/autoresearch:debug` 会话。
 
 ---
 
-## Tips
+## 使用技巧
 
-**Start unbounded for unknown codebases.** Let the fixer run without an iteration limit — it stops automatically at zero errors. Add `--guard` to prevent regressions.
+**对未知代码库使用无边界模式。** 让修复器不设迭代上限地运行——错误归零时它会自动停止。添加 `--guard` 防止回退。
 
-**Use `--category` when you have a deadline.** If you need tests green before a PR, `--category test` ignores type noise and targets the failing suite only.
+**有截止日期时使用 `--category`。** 如果需要在 PR 合并前让测试通过，`--category test` 会忽略类型噪音，专注于失败的测试套件。
 
-**Chain after debug sessions.** `--from-debug` is more focused than auto-detect — it works the prioritized bug list rather than scanning fresh each iteration.
+**在调试会话后链式调用。** `--from-debug` 比自动检测更聚焦——它处理已排序的 bug 列表，而非每次迭代重新扫描。
 
-**Guard is your safety net.** Always set `Guard: npm test` (or equivalent) when fixing types or lint — cascade fixes sometimes break behavior.
+**Guard 是你的安全网。** 修复类型或 lint 时务必设置 `Guard: npm test`（或等效命令）——级联修复有时会破坏行为。
 
-**Check blocked.md after each run.** Items there usually point to deeper architectural issues. Route them to `/autoresearch:debug` for investigation before the next fix sprint.
+**每次运行后检查 blocked.md。** 其中的条目通常指向更深层的架构问题。在下一次修复冲刺前，将它们路由到 `/autoresearch:debug` 进行调查。
 
-**Fix build errors in isolation.** If the build is broken, run `--category build` first. Many test and type errors will disappear once compilation succeeds.
+**单独修复构建错误。** 如果构建已损坏，先运行 `--category build`。一旦编译成功，许多测试和类型错误将自行消失。

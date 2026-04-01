@@ -1,76 +1,75 @@
-# Ship Workflow — /autoresearch:ship
+# Ship 工作流 —— /autoresearch:ship
 
-Universal shipping workflow that applies autoresearch loop principles to the last mile — taking anything from "done" to "deployed/published/delivered." Works for code, content, marketing, sales, research, design, or any artifact that needs to reach its audience.
+通用发布工作流，将 autoresearch 循环原则应用于最后一英里 —— 将任何内容从"完成"推向"已部署/已发布/已交付"。适用于代码、内容、营销、销售、研究、设计，或任何需要到达受众的工件。
 
-**Core idea:** Shipping has a universal pattern regardless of domain. Identify → Checklist → Prepare → Dry-run → Ship → Verify → Log.
+**核心思路：** 发布具有通用模式，与领域无关。识别 → 清单 → 准备 → 试运行 → 发布 → 验证 → 记录。
 
-## Trigger
+## 触发条件
 
-- User invokes `/autoresearch:ship`
-- User says "ship it", "deploy this", "publish this", "launch this", "release this"
-- User says "get this out the door", "push to prod", "send this out", "go live"
+- 用户调用 `/autoresearch:ship`
+- 用户说"发布它"、"部署这个"、"发布这个"、"上线"、"推向生产"
 
-## Loop Support
+## 循环支持
 
-Works with bounded mode for iterative pre-ship preparation:
+适用于有界模式进行迭代预发布准备：
 
 ```
-# Ship with automatic preparation loop
+# 自动准备循环后发布
 /autoresearch:ship
 
-# Bounded preparation — iterate N times before shipping
+# 有界准备 — 发布前迭代 N 次
 /autoresearch:ship
 Iterations: 10
 
-# Ship specific artifact
+# 发布特定工件
 /autoresearch:ship
 Target: src/features/auth/**
 Destination: production
 ```
 
-## PREREQUISITE: Interactive Setup (when invoked without flags)
+## 前提条件：交互式设置（未提供 flags 时调用）
 
-**CRITICAL — BLOCKING PREREQUISITE:** If `/autoresearch:ship` is invoked without `--type` or target, you MUST scan for staged changes, open PRs, and recent commits, then use `AskUserQuestion` to gather user input BEFORE proceeding to ANY phase. DO NOT skip this step.
+**关键 —— 阻塞性前提条件：** 如果 `/autoresearch:ship` 在没有 `--type` 或目标的情况下调用，你**必须**先扫描已暂存的变更、打开的 PR 和最近提交，然后使用 `AskUserQuestion` 收集用户输入，**再**进入任何阶段。不要跳过此步骤。
 
-**Single batched call — all 3 questions at once:**
+**单次批量调用 —— 3 个问题一起问：**
 
-You MUST call `AskUserQuestion` with all 3 questions in ONE call:
+你**必须**在一次调用中向 `AskUserQuestion` 传入所有 3 个问题：
 
-| # | Header | Question | Options (from context scan) |
-|---|--------|----------|----------------------------|
+| # | 标题 | 问题 | 选项（来自上下文扫描） |
+|---|------|------|---------------------|
 | 1 | `What` | "What are you shipping?" | "Code PR", "Release / version tag", "Deployment to production", "Blog post / documentation" |
 | 2 | `Mode` | "How should I ship it?" | "Full workflow (checklist → dry-run → ship → verify)", "Dry-run only (validate without shipping)", "Checklist only (just check readiness)", "Auto-approve (ship if checklist passes)" |
 | 3 | `Monitor` | "Post-ship monitoring?" | "No monitoring", "5 minutes", "10 minutes", "30 minutes" |
 
-**IMPORTANT:** Always ask all questions in a single call — never one at a time.
+**重要：** 始终在一次调用中提问 —— 绝不一次一个。
 
-If `--type`, `--dry-run`, `--auto`, or `--checklist-only` flags are provided, skip interactive setup and proceed directly.
+如果提供了 `--type`、`--dry-run`、`--auto` 或 `--checklist-only` flags，则跳过交互式设置，直接进入。
 
-## Architecture
+## 架构
 
 ```
 /autoresearch:ship
-  ├── Phase 1: Identify (what are we shipping?)
-  ├── Phase 2: Inventory (what's the current state?)
-  ├── Phase 3: Checklist (domain-specific pre-ship gates)
-  ├── Phase 4: Prepare (autoresearch loop until checklist passes)
-  ├── Phase 5: Dry-run (simulate the ship action)
-  ├── Phase 6: Ship (execute the actual delivery)
-  ├── Phase 7: Verify (post-ship health check)
-  └── Phase 8: Log (record the shipment)
+  ├── 第 1 阶段：识别（我们在发布什么？）
+  ├── 第 2 阶段：清单（当前状态是什么？）
+  ├── 第 3 阶段：检查清单（领域特定的预发布门控）
+  ├── 第 4 阶段：准备（autoresearch 循环直到检查清单通过）
+  ├── 第 5 阶段：试运行（模拟发布操作）
+  ├── 第 6 阶段：发布（执行实际交付）
+  ├── 第 7 阶段：验证（发布后健康检查）
+  └── 第 8 阶段：记录（记录发布）
 ```
 
-## Phase 1: Identify — What Are We Shipping?
+## 第 1 阶段：识别 —— 我们在发布什么？
 
-Auto-detect the shipment type from context, or ask the user.
+从上下文自动检测发布类型，或询问用户。
 
-**Detection algorithm:**
+**检测算法：**
 ```
 FUNCTION detectShipmentType(context):
-  # Check explicit user input first
+  # 首先检查明确的用户输入
   IF user specifies type → USE IT
 
-  # Auto-detect from context
+  # 从上下文自动检测
   IF git diff has staged changes OR user mentions "deploy/release/merge":
     IF has Dockerfile/k8s/deploy configs → "deployment"
     IF has open PR or branch changes → "code-pr"
@@ -94,263 +93,263 @@ FUNCTION detectShipmentType(context):
   IF context mentions "assets/mockup/design/figma":
     → "design"
 
-  # Default: ask user
+  # 默认：询问用户
   → ASK "What are you shipping? (code/content/marketing/sales/research/design/other)"
 ```
 
-**Output:** `✓ Phase 1: Identified shipment — [type]: [brief description]`
+**输出：** `✓ Phase 1: Identified shipment — [type]: [brief description]`
 
-## Phase 2: Inventory — Current State Assessment
+## 第 2 阶段：清单 —— 当前状态评估
 
-Scan the artifact and its environment to understand readiness.
+扫描工件及其环境以了解就绪情况。
 
-**For each shipment type, gather:**
+**各发布类型的清单检查：**
 
-| Type | Inventory Checks |
-|------|-----------------|
-| code-pr | Changed files, test status, lint status, PR description, review status |
-| code-release | Version tag, changelog, migration status, dependency audit |
-| deployment | Build status, env vars, infra health, rollback plan |
-| content | Word count, links checked, images present, metadata/frontmatter |
-| marketing-email | Subject line, preview text, links, unsubscribe, CAN-SPAM compliance |
-| marketing-campaign | Assets ready, tracking pixels, UTM params, A/B variants |
-| sales | Pricing current, branding consistent, contact info, CTA clear |
-| research | Citations complete, methodology documented, data sources linked |
-| design | Formats exported, responsive variants, accessibility checked |
+| 类型 | 清单检查 |
+|------|---------|
+| code-pr | 变更文件、测试状态、Lint 状态、PR 描述、审查状态 |
+| code-release | 版本标签、变更日志、迁移状态、依赖审计 |
+| deployment | 构建状态、环境变量、基础设施健康、回滚计划 |
+| content | 字数、链接检查、图片存在、元数据/frontmatter |
+| marketing-email | 主题行、预览文本、链接、退订、CAN-SPAM 合规 |
+| marketing-campaign | 素材就绪、跟踪像素、UTM 参数、A/B 变体 |
+| sales | 定价最新、品牌一致、联系信息、CTA 清晰 |
+| research | 引用完整、方法记录、数据来源已链接 |
+| design | 格式已导出、响应式变体、可访问性检查 |
 
-**Output:** `✓ Phase 2: Inventory complete — [N] items assessed, [M] gaps found`
+**输出：** `✓ Phase 2: Inventory complete — [N] items assessed, [M] gaps found`
 
-## Phase 3: Checklist — Domain-Specific Pre-Ship Gates
+## 第 3 阶段：检查清单 —— 领域特定的预发布门控
 
-Generate a mechanical checklist based on shipment type. Every item must be verifiable (pass/fail).
+根据发布类型生成机械化检查清单。每一项必须可验证（通过/失败）。
 
-### Code Checklists
+### 代码检查清单
 
-**code-pr:**
-- [ ] All tests pass (`npm test` / `pytest` / language-specific)
-- [ ] Lint clean (no errors, warnings acceptable)
-- [ ] Type check passes (if applicable)
-- [ ] PR description explains the "why"
-- [ ] No secrets in diff (`git diff --cached | grep -i "password\|secret\|api_key"`)
-- [ ] No TODO/FIXME in new code (or documented as intentional)
-- [ ] Breaking changes documented (if any)
-- [ ] Reviewer assigned or review complete
+**code-pr：**
+- [ ] 所有测试通过（`npm test` / `pytest` / 语言特定的）
+- [ ] Lint 干净（无错误，警告可接受）
+- [ ] 类型检查通过（如适用）
+- [ ] PR 描述解释了"为什么"
+- [ ] diff 中没有密钥（`git diff --cached | grep -i "password\|secret\|api_key"`）
+- [ ] 新代码中没有 TODO/FIXME（或记录为有意为之）
+- [ ] 破坏性变更已记录（如有）
+- [ ] 已指定审查者或审查已完成
 
-**code-release:**
-- [ ] All code-pr checks pass
-- [ ] Version bumped in package.json/pyproject.toml/Cargo.toml
-- [ ] CHANGELOG updated with release notes
-- [ ] Migration scripts tested (if DB changes)
-- [ ] Dependency audit clean (`npm audit` / `pip audit`)
-- [ ] Tag created matching version
+**code-release：**
+- [ ] 所有 code-pr 检查通过
+- [ ] package.json/pyproject.toml/Cargo.toml 中版本已更新
+- [ ] CHANGELOG 已用发布说明更新
+- [ ] 迁移脚本已测试（如有 DB 变更）
+- [ ] 依赖审计干净（`npm audit` / `pip audit`）
+- [ ] 标签已创建并与版本匹配
 
-**deployment:**
-- [ ] All code-release checks pass
-- [ ] Build succeeds in CI
-- [ ] Environment variables set for target env
-- [ ] Health check endpoint responds
-- [ ] Rollback plan documented
-- [ ] Monitoring/alerting configured
-- [ ] Feature flags set correctly
+**deployment：**
+- [ ] 所有 code-release 检查通过
+- [ ] CI 中构建成功
+- [ ] 目标环境的环境变量已设置
+- [ ] 健康检查端点响应
+- [ ] 回滚计划已记录
+- [ ] 监控/告警已配置
+- [ ] 功能开关设置正确
 
-### Content Checklists
+### 内容检查清单
 
-**content (blog/docs):**
-- [ ] Title present and descriptive
-- [ ] No broken links (internal or external)
-- [ ] Images have alt text
-- [ ] Meta description present (≤160 chars)
-- [ ] No placeholder text ("Lorem ipsum", "TODO", "TBD")
-- [ ] Grammar/spell check passes
-- [ ] Publish date set
-- [ ] Author attribution present
+**content（博客/文档）：**
+- [ ] 标题存在且具有描述性
+- [ ] 没有失效链接（内部或外部）
+- [ ] 图片有 alt 文本
+- [ ] meta description 存在（≤160 个字符）
+- [ ] 没有占位符文本（"Lorem ipsum"、"TODO"、"TBD"）
+- [ ] 语法/拼写检查通过
+- [ ] 发布日期已设置
+- [ ] 作者归属存在
 
-### Marketing Checklists
+### 营销检查清单
 
-**marketing-email:**
-- [ ] Subject line present (≤60 chars recommended)
-- [ ] Preview text set
-- [ ] All links working and tracked (UTM parameters)
-- [ ] Unsubscribe link present and functional
-- [ ] Physical address included (CAN-SPAM)
-- [ ] Responsive on mobile (test render)
-- [ ] Plain text fallback exists
-- [ ] Sender name and reply-to configured
+**marketing-email：**
+- [ ] 主题行存在（建议 ≤60 个字符）
+- [ ] 预览文本已设置
+- [ ] 所有链接有效且已跟踪（UTM 参数）
+- [ ] 退订链接存在且有效
+- [ ] 包含物理地址（CAN-SPAM）
+- [ ] 移动端响应正常（测试渲染）
+- [ ] 纯文本备用方案存在
+- [ ] 发件人名称和回复地址已配置
 
-**marketing-campaign:**
-- [ ] All creative assets finalized
-- [ ] Tracking pixels/UTM parameters configured
-- [ ] Target audience defined and segmented
-- [ ] Budget allocated and approved
-- [ ] Landing page live and tested
-- [ ] A/B test variants set (if applicable)
-- [ ] Schedule confirmed
+**marketing-campaign：**
+- [ ] 所有创意素材已完成
+- [ ] 跟踪像素/UTM 参数已配置
+- [ ] 目标受众已定义并分段
+- [ ] 预算已分配并获批准
+- [ ] 落地页已上线并测试
+- [ ] A/B 测试变体已设置（如适用）
+- [ ] 时间表已确认
 
-### Sales Checklists
+### 销售检查清单
 
-**sales (deck/proposal):**
-- [ ] Company/prospect name correct throughout
-- [ ] Pricing is current and approved
-- [ ] Contact information accurate
-- [ ] Branding consistent (logos, colors, fonts)
-- [ ] No competitor names misspelled
-- [ ] CTA is clear and actionable
-- [ ] Attached case studies/testimonials current
-- [ ] File format appropriate (PDF for external, editable for internal)
+**sales（展示/提案）：**
+- [ ] 公司/潜在客户名称全程正确
+- [ ] 定价是最新且已获批准的
+- [ ] 联系信息准确
+- [ ] 品牌一致（Logo、颜色、字体）
+- [ ] 竞争对手名称没有拼错
+- [ ] CTA 清晰且可操作
+- [ ] 附带的案例研究/推荐是最新的
+- [ ] 文件格式合适（对外 PDF，对内可编辑）
 
-### Research Checklists
+### 研究检查清单
 
-**research (paper/report):**
-- [ ] Abstract/executive summary present
-- [ ] All citations properly formatted
-- [ ] Data sources linked and accessible
-- [ ] Methodology section complete
-- [ ] Figures/charts labeled and referenced
-- [ ] Conclusion addresses stated hypothesis
-- [ ] Acknowledgments included
-- [ ] No placeholder references ("[citation needed]")
+**research（论文/报告）：**
+- [ ] 摘要/执行摘要存在
+- [ ] 所有引用格式正确
+- [ ] 数据来源已链接且可访问
+- [ ] 方法论部分完整
+- [ ] 图表/图形已标注并引用
+- [ ] 结论解决了所述假设
+- [ ] 致谢已包含
+- [ ] 没有占位符引用（"[citation needed]"）
 
-### Design Checklists
+### 设计检查清单
 
-**design (assets/mockups):**
-- [ ] All requested formats exported (PNG, SVG, PDF)
-- [ ] Responsive variants provided (mobile, tablet, desktop)
-- [ ] Color contrast meets WCAG AA (4.5:1 for text)
-- [ ] No placeholder images or text
-- [ ] Source files organized and named
-- [ ] Brand guidelines followed
-- [ ] Handoff notes/specs documented
+**design（素材/原型）：**
+- [ ] 所有请求的格式已导出（PNG、SVG、PDF）
+- [ ] 已提供响应式变体（移动、平板、桌面）
+- [ ] 颜色对比度符合 WCAG AA（文本 4.5:1）
+- [ ] 没有占位符图片或文本
+- [ ] 源文件已整理并命名
+- [ ] 遵循品牌指南
+- [ ] 交接说明/规格已记录
 
-**Output:** `✓ Phase 3: Checklist generated — [N] items, [P] passing, [F] failing`
+**输出：** `✓ Phase 3: Checklist generated — [N] items, [P] passing, [F] failing`
 
-## Phase 4: Prepare — Iterative Improvement Loop
+## 第 4 阶段：准备 —— 迭代改进循环
 
-Apply the autoresearch loop to fix failing checklist items.
+应用 autoresearch 循环来修复失败的检查清单项目。
 
 ```
 metric = count_passing_checklist_items / total_checklist_items * 100
 direction = higher_is_better
-target = 100 (all items pass)
+target = 100（所有项目通过）
 
-LOOP (until all pass OR max iterations):
-  1. Read checklist status
-  2. Pick highest-priority failing item
-  3. Fix it (one atomic change)
-  4. Re-run checklist verification
-  5. IF item now passes → keep, log "fixed: [item]"
-  6. IF item still fails → revert, try different approach
-  7. IF all items pass → EXIT LOOP with "ready to ship"
+LOOP（直到全部通过或达到最大迭代次数）：
+  1. 读取检查清单状态
+  2. 选择优先级最高的失败项目
+  3. 修复它（一次原子性变更）
+  4. 重新运行检查清单验证
+  5. 如果项目现在通过 → 保留，记录"fixed: [item]"
+  6. 如果项目仍然失败 → 回滚，尝试不同方法
+  7. 如果所有项目通过 → 退出循环，显示"ready to ship"
 ```
 
-**Priority order for fixes:**
-1. **Blockers** — security issues, broken builds, missing critical content
-2. **Required** — tests, lint, links, compliance items
-3. **Recommended** — descriptions, documentation, polish
+**修复的优先顺序：**
+1. **阻塞项** —— 安全问题、构建失败、缺少关键内容
+2. **必需项** —— 测试、Lint、链接、合规项目
+3. **推荐项** —— 描述、文档、润色
 
-**Auto-fix capabilities:**
-- Run test suites and fix failures
-- Fix lint errors automatically
-- Add missing meta descriptions
-- Generate changelog entries from git log
-- Check and fix broken links
-- Add alt text to images (describe or prompt user)
-- Format citations
-- Export missing design formats
+**可自动修复的能力：**
+- 运行测试套件并修复失败
+- 自动修复 Lint 错误
+- 添加缺少的 meta description
+- 从 git log 生成变更日志条目
+- 检查并修复失效链接
+- 为图片添加 alt 文本（描述或提示用户）
+- 格式化引用
+- 导出缺少的设计格式
 
-**Items that require human input:**
-- Pricing approval
-- Legal review sign-off
-- Brand approval
-- Strategic decisions (A/B test variants)
-- → Flag these and ask user, don't block on them
+**需要人工输入的项目：**
+- 定价审批
+- 法务审查签字
+- 品牌审批
+- 战略决策（A/B 测试变体）
+- → 标记这些项目并询问用户，不要阻塞在它们上
 
-**Output:** `✓ Phase 4: Preparation complete — [N/N] checklist items passing`
+**输出：** `✓ Phase 4: Preparation complete — [N/N] checklist items passing`
 
-## Phase 5: Dry-Run — Simulate Before Shipping
+## 第 5 阶段：试运行 —— 发布前模拟
 
-Execute a simulation of the ship action without side effects.
+在没有副作用的情况下执行发布操作的模拟。
 
-| Type | Dry-Run Action |
-|------|---------------|
-| code-pr | `gh pr create --draft` or preview PR diff |
-| code-release | Create tag locally (don't push), preview changelog |
-| deployment | Build Docker image, run health checks locally |
-| content | Preview render, check all links resolve |
-| marketing-email | Send test email to sender's own address |
-| marketing-campaign | Preview in ad platform, estimate reach |
-| sales | Preview PDF render, check all pages |
-| research | Export to final format, check pagination |
-| design | Preview all exported formats, check dimensions |
+| 类型 | 试运行操作 |
+|------|-----------|
+| code-pr | `gh pr create --draft` 或预览 PR diff |
+| code-release | 本地创建标签（不推送），预览变更日志 |
+| deployment | 构建 Docker 镜像，本地运行健康检查 |
+| content | 预览渲染，检查所有链接可解析 |
+| marketing-email | 向发件人自己的地址发送测试邮件 |
+| marketing-campaign | 在广告平台预览，估计覆盖面 |
+| sales | 预览 PDF 渲染，检查所有页面 |
+| research | 导出为最终格式，检查分页 |
+| design | 预览所有导出格式，检查尺寸 |
 
-**Dry-run gate:**
-- Present dry-run results to user
-- `--auto` flag: auto-approve if no errors
-- Default: ask user "Ready to ship?" before proceeding
-- `--dry-run` flag: stop here, don't actually ship
+**试运行门控：**
+- 向用户展示试运行结果
+- `--auto` flag：如果没有错误则自动批准
+- 默认：在继续之前询问用户"Ready to ship?"
+- `--dry-run` flag：在此停止，不实际发布
 
-**Output:** `✓ Phase 5: Dry-run complete — [result summary]`
+**输出：** `✓ Phase 5: Dry-run complete — [result summary]`
 
-## Phase 6: Ship — Execute the Delivery
+## 第 6 阶段：发布 —— 执行交付
 
-The actual ship action. Domain-specific.
+实际的发布操作，特定于领域。
 
-| Type | Ship Action |
-|------|------------|
-| code-pr | `gh pr create` with full description, request reviewers |
-| code-release | `git tag`, `git push --tags`, create GitHub release |
-| deployment | `git push` to deploy branch, trigger CI/CD, or `kubectl apply` |
-| content | Publish via CMS API, or commit to content branch |
-| marketing-email | Send via ESP API (SendGrid, Mailchimp, etc.) |
-| marketing-campaign | Activate campaign in ad platform |
-| sales | Send email with attachment, or share link |
-| research | Upload to repository, submit to journal/platform |
-| design | Upload to asset library, share with stakeholders |
+| 类型 | 发布操作 |
+|------|---------|
+| code-pr | `gh pr create` 包含完整描述，请求审查者 |
+| code-release | `git tag`、`git push --tags`，创建 GitHub release |
+| deployment | `git push` 到部署分支，触发 CI/CD，或 `kubectl apply` |
+| content | 通过 CMS API 发布，或提交到内容分支 |
+| marketing-email | 通过 ESP API 发送（SendGrid、Mailchimp 等） |
+| marketing-campaign | 在广告平台激活活动 |
+| sales | 发送带附件的邮件，或分享链接 |
+| research | 上传到仓库，提交到期刊/平台 |
+| design | 上传到素材库，与利益相关者分享 |
 
-**Safety rails:**
-- Confirm target (staging vs production, draft vs publish)
-- Log the exact command/action taken
-- Record timestamp
-- Capture any response/confirmation IDs
+**安全护栏：**
+- 确认目标（预发布 vs 生产，草稿 vs 发布）
+- 记录采取的确切命令/操作
+- 记录时间戳
+- 捕获任何响应/确认 ID
 
-**Output:** `✓ Phase 6: Shipped — [action taken] at [timestamp]`
+**输出：** `✓ Phase 6: Shipped — [action taken] at [timestamp]`
 
-## Phase 7: Verify — Post-Ship Health Check
+## 第 7 阶段：验证 —— 发布后健康检查
 
-Confirm the shipment actually landed and is healthy.
+确认发布确实已着陆且健康。
 
-| Type | Verification |
-|------|-------------|
-| code-pr | PR created, CI running, link accessible |
-| code-release | Tag visible, release page published, assets attached |
-| deployment | Health endpoint returns 200, no error spike in logs |
-| content | Page loads, links work, appears in sitemap |
-| marketing-email | Delivery rate > 95%, no bounce spike |
-| marketing-campaign | Ads serving, landing page loading, tracking firing |
-| sales | Email delivered, link tracking active |
-| research | Accessible via URL/DOI, properly indexed |
-| design | Assets downloadable, correct dimensions |
+| 类型 | 验证 |
+|------|------|
+| code-pr | PR 已创建，CI 正在运行，链接可访问 |
+| code-release | 标签可见，发布页面已发布，素材已附加 |
+| deployment | 健康端点返回 200，日志中无错误峰值 |
+| content | 页面加载，链接有效，出现在站点地图中 |
+| marketing-email | 投递率 > 95%，无退件峰值 |
+| marketing-campaign | 广告正在投放，落地页加载，跟踪触发 |
+| sales | 邮件已送达，链接跟踪活跃 |
+| research | 可通过 URL/DOI 访问，已正确索引 |
+| design | 素材可下载，尺寸正确 |
 
-**Post-ship monitoring (with `--monitor N` flag):**
+**发布后监控（带 `--monitor N` flag）：**
 ```
 FOR N minutes:
-  Check health metrics every 60 seconds
-  IF anomaly detected → ALERT user immediately
-  Log metrics to ship-log
+  每 60 秒检查一次健康指标
+  IF 检测到异常 → 立即提醒用户
+  将指标记录到发布日志
 ```
 
-**Output:** `✓ Phase 7: Verified — [health status summary]`
+**输出：** `✓ Phase 7: Verified — [health status summary]`
 
-## Phase 8: Log — Record the Shipment
+## 第 8 阶段：记录 —— 记录发布
 
-Create a ship log entry for traceability.
+创建一个发布日志条目以供追溯。
 
-**Log format (append to `ship-log.tsv`):**
+**日志格式（追加到 `ship-log.tsv`）：**
 ```tsv
 timestamp	type	target	checklist_score	dry_run	shipped	verified	duration	notes
 2026-03-16T14:30:00Z	code-pr	#42	18/18	pass	pass	pass	4m32s	auth feature PR
 ```
 
-**Summary output:**
+**摘要输出：**
 ```
 === Ship Complete ===
 Type: [shipment type]
@@ -362,19 +361,19 @@ Status: SHIPPED ✓
 
 ## Flags
 
-| Flag | Purpose |
-|------|---------|
-| `--dry-run` | Run all phases except actual ship (stop at Phase 5) |
-| `--auto` | Auto-approve dry-run gate if no errors found |
-| `--force` | Skip non-critical checklist items (still enforce blockers) |
-| `--rollback` | Undo the last ship action (if reversible) |
-| `--monitor N` | Post-ship monitoring for N minutes |
-| `--type <type>` | Override auto-detection with explicit shipment type |
-| `--checklist-only` | Only generate and evaluate checklist (stop at Phase 3) |
+| Flag | 用途 |
+|------|------|
+| `--dry-run` | 运行所有阶段，除实际发布外（在第 5 阶段停止） |
+| `--auto` | 如果没有错误则自动批准试运行门控 |
+| `--force` | 跳过非关键检查清单项目（仍强制执行阻塞项） |
+| `--rollback` | 撤销上次发布操作（如果可逆） |
+| `--monitor N` | 发布后监控 N 分钟 |
+| `--type <type>` | 用明确的发布类型覆盖自动检测 |
+| `--checklist-only` | 仅生成和评估检查清单（在第 3 阶段停止） |
 
-## Composite Metric
+## 综合指标
 
-For bounded loop mode, the ship readiness metric:
+对于有界循环模式，发布就绪度指标：
 
 ```
 ship_score = (checklist_passing / checklist_total) * 80
@@ -382,31 +381,31 @@ ship_score = (checklist_passing / checklist_total) * 80
            + (no_blockers ? 5 : 0)
 ```
 
-- **100** = fully ready to ship
-- **80-99** = ready with minor items (can ship with `--force`)
-- **<80** = not ready, continue preparing
+- **100** = 完全准备好发布
+- **80-99** = 有少量次要项目准备好（可以带 `--force` 发布）
+- **<80** = 未就绪，继续准备
 
-## Rollback Protocol
+## 回滚协议
 
-If `--rollback` is specified or post-ship verification fails:
+如果指定了 `--rollback` 或发布后验证失败：
 
-| Type | Rollback Action |
-|------|----------------|
-| code-pr | Close PR: `gh pr close` |
-| code-release | Delete tag: `git tag -d` + `git push --delete origin` |
-| deployment | Revert deploy: `git revert` or `kubectl rollback` |
-| content | Unpublish/revert to draft |
-| marketing-email | Cannot rollback (flag as "sent") |
-| marketing-campaign | Pause campaign in ad platform |
-| sales | Send correction/follow-up |
-| research | Request retraction or update |
-| design | Revert to previous version in asset library |
+| 类型 | 回滚操作 |
+|------|---------|
+| code-pr | 关闭 PR：`gh pr close` |
+| code-release | 删除标签：`git tag -d` + `git push --delete origin` |
+| deployment | 回滚部署：`git revert` 或 `kubectl rollback` |
+| content | 取消发布/恢复为草稿 |
+| marketing-email | 无法回滚（标记为"已发送"） |
+| marketing-campaign | 在广告平台暂停活动 |
+| sales | 发送更正/跟进邮件 |
+| research | 请求撤稿或更新 |
+| design | 在素材库中恢复到之前的版本 |
 
-**Non-reversible actions** (email, some publications) are flagged before Phase 6 ship action.
+**不可逆操作**（电子邮件、某些出版物）在第 6 阶段发布操作之前标记。
 
-## Output Directory
+## 输出目录
 
-Creates `ship/{YYMMDD}-{HHMM}-{ship-slug}/` with:
-- `checklist.md` — full checklist with pass/fail status
-- `ship-log.tsv` — iteration log (if preparation loop ran)
-- `summary.md` — final ship report
+创建 `ship/{YYMMDD}-{HHMM}-{ship-slug}/`，包含：
+- `checklist.md` —— 完整检查清单，包含通过/失败状态
+- `ship-log.tsv` —— 迭代日志（如果运行了准备循环）
+- `summary.md` —— 最终发布报告

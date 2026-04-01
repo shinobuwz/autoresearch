@@ -1,27 +1,27 @@
-# Advanced Patterns — Guards, MCP, CI/CD, and More
+# 高级模式 — Guard、MCP、CI/CD 及更多
 
-Reference for power users: guard commands, custom verification, MCP integration, CI/CD pipelines, and the principles behind the loop.
+高级用户参考：guard 命令、自定义验证、MCP 集成、CI/CD 流水线以及循环背后的原则。
 
 ---
 
-## Guard Commands
+## Guard 命令
 
-Guards prevent regressions while you optimize a different metric. Set a Guard when your metric is NOT your test suite — otherwise you risk improving one dimension while silently breaking another.
+Guard 在你优化其他指标时防止回归。当你的指标本身不是测试套件时，请设置 Guard——否则你可能在一个维度改善的同时悄悄破坏了另一个维度。
 
-**Use Guard when:** optimizing bundle size, Lighthouse score, query performance, or any metric that doesn't itself catch functional regressions.
+**使用 Guard 的场景：** 优化包体积、Lighthouse 分数、查询性能，或任何本身无法捕获功能回归的指标。
 
-### Guard recovery flow
+### Guard 恢复流程
 
-1. Metric improves, but guard command fails
-2. Claude reverts the change immediately
-3. Reads guard output to understand what broke
-4. Reworks the optimization to avoid the regression (max 2 attempts)
-5. If 2 attempts fail — discard and move on
+1. 指标改善，但 guard 命令失败
+2. Claude 立即回滚变更
+3. 读取 guard 输出以了解什么坏了
+4. 重新设计优化方案以避免回归（最多 2 次尝试）
+5. 如果 2 次尝试均失败——丢弃并继续
 
-### Examples
+### 示例
 
 ```
-# Optimize bundle size WITHOUT breaking tests
+# 优化包体积但不破坏测试
 /autoresearch
 Goal: Reduce bundle size below 200KB
 Verify: npm run build 2>&1 | grep "gzipped"
@@ -29,7 +29,7 @@ Guard: npm test
 ```
 
 ```
-# Optimize performance WITHOUT breaking types
+# 优化性能但不破坏类型
 /autoresearch
 Goal: Reduce p95 response time to under 100ms
 Verify: npm run bench:api | grep "p95"
@@ -37,7 +37,7 @@ Guard: tsc --noEmit && npm test
 ```
 
 ```
-# Optimize Lighthouse WITHOUT breaking e2e tests
+# 优化 Lighthouse 但不破坏 e2e 测试
 /autoresearch
 Goal: Lighthouse performance score 95+
 Verify: npx lighthouse http://localhost:3000 --output=json --quiet | jq '.categories.performance.score * 100'
@@ -45,7 +45,7 @@ Guard: npx playwright test
 ```
 
 ```
-# Multiple guard commands — chained with &&
+# 多个 guard 命令——用 && 链接
 /autoresearch
 Goal: Reduce LOC by 30% in services module
 Verify: wc -l src/services/**/*.ts | tail -1
@@ -53,7 +53,7 @@ Guard: npm test && tsc --noEmit && npx eslint src/
 ```
 
 ```
-# Python: coverage + mypy
+# Python：覆盖率 + mypy
 /autoresearch
 Goal: Increase pytest coverage to 90%
 Verify: pytest --cov=app 2>&1 | grep "TOTAL" | awk '{print $4}'
@@ -62,17 +62,17 @@ Guard: mypy app/ --strict
 
 ---
 
-## Custom Verification Scripts
+## 自定义验证脚本
 
-For complex metrics that can't be expressed as a one-liner, write a dedicated script.
+对于无法用单行表达的复杂指标，编写专用脚本。
 
-**Rules for verify scripts:**
-- Must output a parseable number (Claude extracts it mechanically)
-- Must be deterministic — same input produces same output every time
-- Must be fast — under 30 seconds; faster = more experiments per session
-- Must exit 0 on success, non-zero on failure
+**验证脚本规则：**
+- 必须输出可解析数字（Claude 机械地提取）
+- 必须是确定性的——相同输入每次产生相同输出
+- 必须快速——30 秒以内；越快 = 每次会话实验越多
+- 必须以 0 表示成功退出，非零表示失败
 
-### Python example
+### Python 示例
 
 ```python
 #!/usr/bin/env python3
@@ -98,23 +98,23 @@ else:
 Verify: python scripts/verify-coverage.py | grep "coverage"
 ```
 
-### Node.js example
+### Node.js 示例
 
 ```javascript
-// scripts/score-example.js — Template for custom scoring
+// scripts/score-example.js — 自定义评分模板
 const fs = require('fs');
 const file = process.argv[2];
 const content = fs.readFileSync(file, 'utf-8');
 
-// Your scoring logic here
+// 你的评分逻辑
 const score = content.split('\n').filter(l => l.startsWith('- ')).length;
 
-// Output MUST be a single number on its own line
+// 输出必须是单行上的单个数字
 console.log(`SCORE: ${score}`);
 process.exit(score > 0 ? 0 : 1);
 ```
 
-### Shell script example
+### Shell 脚本示例
 
 ```bash
 #!/bin/bash
@@ -124,31 +124,31 @@ echo "lint_errors: $count"
 exit 0
 ```
 
-### Composite metric example
+### 复合指标示例
 
-Combine multiple signals into one weighted score:
+将多个信号合并为一个加权分数：
 
 ```python
 #!/usr/bin/env python3
 # scripts/composite-score.py
 import subprocess, re, sys
 
-# Run tests, get coverage
+# 运行测试，获取覆盖率
 cov_out = subprocess.run(["npm", "test", "--", "--coverage"],
     capture_output=True, text=True).stdout
 cov = float(re.search(r'All files\s*\|\s*([\d.]+)', cov_out).group(1))
 
-# Count lint errors
+# 统计 lint 错误
 lint_out = subprocess.run(["npx", "eslint", "src/"],
     capture_output=True, text=True).stderr
 lint_errors = lint_out.count("error")
 
-# Count TypeScript any usages
+# 统计 TypeScript any 用法
 ts_out = subprocess.run(["grep", "-r", "any", "src/", "--include=*.ts", "-l"],
     capture_output=True, text=True).stdout
 any_count = len(ts_out.strip().split('\n')) if ts_out.strip() else 0
 
-# Weighted formula: coverage matters most, penalize quality issues
+# 加权公式：覆盖率权重最大，对质量问题进行惩罚
 score = (cov * 0.6) - (lint_errors * 0.5) - (any_count * 0.3)
 print(f"composite: {score:.2f}")
 sys.exit(0)
@@ -156,13 +156,13 @@ sys.exit(0)
 
 ---
 
-## Using with MCP Servers
+## 与 MCP 服务器配合使用
 
-Any MCP server configured in Claude Code is available during the loop. This enables real-time data-driven iteration — Claude can query live databases, analytics platforms, or external APIs as part of each verify step.
+Claude Code 中配置的任何 MCP 服务器在循环期间均可使用。这支持实时数据驱动的迭代——Claude 可以在每个验证步骤中查询实时数据库、分析平台或外部 API。
 
-### Database-aware optimization
+### 数据库感知优化
 
-Use a PostgreSQL MCP server to iterate on real query performance:
+使用 PostgreSQL MCP 服务器对真实查询性能进行迭代：
 
 ```
 /autoresearch
@@ -173,7 +173,7 @@ Verify: psql -c "SELECT avg(duration_ms) FROM query_log WHERE created_at > now()
 Guard: npm test
 ```
 
-Or via MCP directly:
+或通过 MCP 直接：
 
 ```
 /autoresearch
@@ -183,7 +183,7 @@ Metric: avg query time in ms (lower is better)
 Verify: Use MCP postgres tool to run EXPLAIN ANALYZE on each query, sum total costs
 ```
 
-### Analytics-driven content optimization
+### 分析驱动的内容优化
 
 ```
 /autoresearch
@@ -193,7 +193,7 @@ Metric: avg time on page for modified posts (higher is better)
 Verify: Use MCP analytics tool to fetch page metrics, compare against baseline
 ```
 
-### API endpoint verification
+### API 端点验证
 
 ```
 /autoresearch
@@ -203,29 +203,29 @@ Metric: endpoints passing all checks (higher is better)
 Verify: Use MCP HTTP tool to hit each endpoint, validate response schema + timing
 ```
 
-### Recommended MCP servers
+### 推荐的 MCP 服务器
 
-| MCP Server | Use Case | Metric Source |
+| MCP 服务器 | 用例 | 指标来源 |
 |---|---|---|
-| **PostgreSQL** | Query optimization, data validation | Query execution time, row counts |
-| **GitHub** | Issue triage, PR quality, CI status | Issue counts, check pass rates |
-| **Filesystem** | File organization, cleanup | File counts, directory depth |
-| **Puppeteer/Playwright** | Visual regression, performance | Lighthouse scores, screenshot diffs |
-| **Slack** | Notification quality, alert tuning | Message delivery, response times |
-| **Stripe** | Payment flow optimization | Checkout completion rates |
-| **Sentry** | Error reduction | Error count, crash-free rate |
-| **Cloudflare** | Edge performance | Cache hit rate, TTFB |
+| **PostgreSQL** | 查询优化、数据验证 | 查询执行时间、行数 |
+| **GitHub** | 问题分类、PR 质量、CI 状态 | 问题计数、检查通过率 |
+| **Filesystem** | 文件组织、清理 | 文件计数、目录深度 |
+| **Puppeteer/Playwright** | 视觉回归测试、性能 | Lighthouse 分数、截图差异 |
+| **Slack** | 通知质量、告警调优 | 消息投递、响应时间 |
+| **Stripe** | 支付流程优化 | 结账完成率 |
+| **Sentry** | 错误减少 | 错误数量、无崩溃率 |
+| **Cloudflare** | 边缘性能 | 缓存命中率、TTFB |
 
 ---
 
-## Combining with APIs
+## 与 API 结合使用
 
-Beyond MCP, Claude calls APIs directly via scripts in the verify step.
+除 MCP 外，Claude 还可以通过验证步骤中的脚本直接调用 API。
 
-### GitHub API integration (using gh CLI)
+### GitHub API 集成（使用 gh CLI）
 
 ```bash
-# scripts/gh-check-rate.sh — check CI pass rate for recent PRs
+# scripts/gh-check-rate.sh — 检查近期 PR 的 CI 通过率
 gh pr list --state merged --limit 20 --json statusCheckRollup \
   | jq '[.[] | .statusCheckRollup[] | select(.conclusion=="SUCCESS")] | length'
 ```
@@ -237,7 +237,7 @@ Verify: bash scripts/gh-check-rate.sh
 Guard: npm test
 ```
 
-### REST API verification
+### REST API 验证
 
 ```javascript
 // scripts/lighthouse-score.js
@@ -258,7 +258,7 @@ Metric: Lighthouse performance score (higher is better)
 Verify: node scripts/lighthouse-score.js
 ```
 
-### GraphQL query optimization
+### GraphQL 查询优化
 
 ```javascript
 // scripts/gql-response-time.js
@@ -279,47 +279,47 @@ process.exit(hasErrors ? 1 : 0);
 
 ---
 
-## Claude Code Patterns
+## Claude Code 模式
 
-### Using with other Claude Code skills
+### 与其他 Claude Code 技能配合使用
 
-Autoresearch runs inside your Claude Code session — it has access to all skills, MCP tools, and file context. Common combinations:
+Autoresearch 在你的 Claude Code 会话内运行——它可以访问所有技能、MCP 工具和文件上下文。常见组合：
 
-- Run `/autoresearch:plan` first to validate your verify command before committing to a long loop
-- Chain commands: `debug → fix → ship`, `plan → loop → security → ship`
-- Use `/autoresearch:security --diff` after implementing new auth flows
+- 首先运行 `/autoresearch:plan` 来验证你的 verify 命令，然后再进行长时间循环
+- 链接命令：`debug → fix → ship`，`plan → loop → security → ship`
+- 在实现新认证流程后使用 `/autoresearch:security --diff`
 
-### Pattern catalog
+### 模式目录
 
-| Pattern | When to use | Config hint |
+| 模式 | 使用场景 | 配置提示 |
 |---------|-------------|-------------|
-| Run Overnight | Large goal, no time pressure | No `Iterations:` limit |
-| Controlled Sprint | 30-min focused session | `Iterations: 10-15` |
-| Compound Improvements | Many small wins compound | Start easiest first |
-| Explore and Exploit | Stuck, need bold experiments | Prompt Claude to try radical approaches |
-| Refactor Without Breaking | Safe LOC reduction | Pair metric with Guard |
-| Progressive Hardening | Multi-phase quality gates | Chain goals in prompt |
+| 整夜运行 | 大目标，时间宽裕 | 不设 `Iterations:` 限制 |
+| 受控冲刺 | 30 分钟专注会话 | `Iterations: 10-15` |
+| 复合改进 | 许多小收益积累 | 从最容易的开始 |
+| 探索与利用 | 卡住了，需要大胆实验 | 提示 Claude 尝试激进方案 |
+| 安全重构 | 安全减少代码行数 | 将指标与 Guard 配对 |
+| 渐进加固 | 多阶段质量门控 | 在提示中链接目标 |
 
-### Workspace configuration
+### 工作区配置
 
-Autoresearch reads your Claude Code settings automatically. No additional configuration file is required.
+Autoresearch 自动读取你的 Claude Code 设置。不需要额外的配置文件。
 
-**Global installation** (available in every project):
+**全局安装**（在每个项目中可用）：
 
 ```bash
-# Install once via Claude Code skill system
-# See INSTALLATION.md in the autoresearch skill directory
+# 通过 Claude Code 技能系统一次性安装
+# 参见 autoresearch 技能目录中的 INSTALLATION.md
 ```
 
-**Project-level** — add `/autoresearch` to `.claude/` in your repo so the team shares consistent commands without individual installation.
+**项目级别**——将 `/autoresearch` 添加到你的仓库中的 `.claude/`，这样团队可以共享一致的命令而无需个人安装。
 
 ---
 
-## CI/CD Integration
+## CI/CD 集成
 
-### GitHub Actions: security gate
+### GitHub Actions：安全门控
 
-Blocks PRs if critical findings exist; runs a deeper weekly scheduled audit:
+如果存在 critical 发现则阻断 PR；运行更深度的每周定时审计：
 
 ```yaml
 # .github/workflows/autoresearch-security.yml
@@ -328,7 +328,7 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    - cron: '0 2 * * 1'  # Weekly Monday 2am
+    - cron: '0 2 * * 1'  # 每周一凌晨 2 点
 jobs:
   security:
     runs-on: ubuntu-latest
@@ -348,9 +348,9 @@ jobs:
           path: security/
 ```
 
-### GitHub Actions: auto-fix workflow
+### GitHub Actions：自动修复工作流
 
-Manual trigger with configurable iteration count:
+手动触发，可配置迭代次数：
 
 ```yaml
 # .github/workflows/autoresearch-fix.yml
@@ -371,14 +371,14 @@ jobs:
           claude "/autoresearch:fix Iterations: ${{ inputs.iterations }}"
 ```
 
-### GitHub Actions: scheduled overnight run
+### GitHub Actions：定时夜间运行
 
 ```yaml
 # .github/workflows/autoresearch-nightly.yml
 name: Nightly Optimization
 on:
   schedule:
-    - cron: '0 1 * * *'  # 1am daily
+    - cron: '0 1 * * *'  # 每天凌晨 1 点
 jobs:
   optimize:
     runs-on: ubuntu-latest
@@ -397,7 +397,7 @@ jobs:
           git push origin main
 ```
 
-### GitLab CI example
+### GitLab CI 示例
 
 ```yaml
 # .gitlab-ci.yml
@@ -412,28 +412,28 @@ autoresearch-security:
       - security/
 ```
 
-### Pre-commit hook example
+### Pre-commit hook 示例
 
 ```bash
 #!/bin/bash
 # .git/hooks/pre-commit
-# Quick security scan on staged files only
+# 仅对暂存文件进行快速安全扫描
 staged=$(git diff --cached --name-only | tr '\n' ' ')
 if [ -n "$staged" ]; then
   claude -p "/autoresearch:security --diff --fail-on critical --iterations 3 --scope $staged"
 fi
 ```
 
-### CI/CD integration
+### CI/CD 集成
 
-Run autoresearch in automated pipelines for nightly optimization:
+在自动化流水线中运行 autoresearch 进行夜间优化：
 
 ```yaml
 # .github/workflows/autoresearch.yml
 name: Nightly Autoresearch
 on:
   schedule:
-    - cron: '0 2 * * *'  # 2am UTC daily
+    - cron: '0 2 * * *'  # 每天 UTC 凌晨 2 点
   workflow_dispatch:
     inputs:
       iterations:
@@ -475,7 +475,7 @@ jobs:
           )
 ```
 
-**GitLab CI equivalent:**
+**GitLab CI 等效配置：**
 ```yaml
 autoresearch:
   stage: optimize
@@ -490,27 +490,27 @@ autoresearch:
 
 ---
 
-## Results Tracking Deep Dive
+## 结果追踪深入解析
 
-### Verification command templates by language
+### 按语言分类的验证命令模板
 
-| Language | Verify Command | Metric | Direction |
+| 语言 | 验证命令 | 指标 | 方向 |
 |----------|---------------|--------|-----------|
-| **Node.js** | `npx jest --coverage 2>&1 \| grep 'All files' \| awk '{print $4}'` | Coverage % | higher |
-| **Python** | `pytest --cov=src --cov-report=term 2>&1 \| grep TOTAL \| awk '{print $4}'` | Coverage % | higher |
-| **Rust** | `cargo test 2>&1 \| grep -oP '\d+ passed' \| grep -oP '\d+'` | Tests passed | higher |
-| **Go** | `go test -count=1 ./... 2>&1 \| grep -c '^ok'` | Packages OK | higher |
-| **Java** | `mvn test 2>&1 \| grep 'Tests run:' \| tail -1 \| grep -oP 'Failures: \d+' \| grep -oP '\d+'` | Failures | lower |
-| **Ruby** | `bundle exec rspec 2>&1 \| tail -1 \| grep -oP '\d+ examples'` | Examples | higher |
-| **Bundle size** | `npx esbuild src/index.ts --bundle --minify \| wc -c` | Bytes | lower |
-| **Lighthouse** | `npx lighthouse http://localhost:3000 --output=json \| jq '.categories.performance.score * 100'` | Score | higher |
-| **API latency** | `wrk -t2 -c10 -d10s http://localhost:3000/api 2>&1 \| grep 'Avg Lat' \| awk '{print $2}'` | ms | lower |
+| **Node.js** | `npx jest --coverage 2>&1 \| grep 'All files' \| awk '{print $4}'` | 覆盖率 % | 越高越好 |
+| **Python** | `pytest --cov=src --cov-report=term 2>&1 \| grep TOTAL \| awk '{print $4}'` | 覆盖率 % | 越高越好 |
+| **Rust** | `cargo test 2>&1 \| grep -oP '\d+ passed' \| grep -oP '\d+'` | 通过测试数 | 越高越好 |
+| **Go** | `go test -count=1 ./... 2>&1 \| grep -c '^ok'` | 通过的包数 | 越高越好 |
+| **Java** | `mvn test 2>&1 \| grep 'Tests run:' \| tail -1 \| grep -oP 'Failures: \d+' \| grep -oP '\d+'` | 失败数 | 越低越好 |
+| **Ruby** | `bundle exec rspec 2>&1 \| tail -1 \| grep -oP '\d+ examples'` | 示例数 | 越高越好 |
+| **包体积** | `npx esbuild src/index.ts --bundle --minify \| wc -c` | 字节数 | 越低越好 |
+| **Lighthouse** | `npx lighthouse http://localhost:3000 --output=json \| jq '.categories.performance.score * 100'` | 分数 | 越高越好 |
+| **API 延迟** | `wrk -t2 -c10 -d10s http://localhost:3000/api 2>&1 \| grep 'Avg Lat' \| awk '{print $2}'` | 毫秒 | 越低越好 |
 
-Each command outputs a single number. Claude parses this to make keep/discard decisions.
+每个命令输出一个数字。Claude 解析它来做保留/丢弃决策。
 
-### TSV format specification
+### TSV 格式规范
 
-Every iteration is appended to the results log in tab-separated format:
+每次迭代以制表符分隔格式追加到结果日志：
 
 ```tsv
 iteration  commit   metric  delta   guard  status    description
@@ -520,23 +520,23 @@ iteration  commit   metric  delta   guard  status    description
 3          c3d4e5f  88.3    +1.2    pass   keep      add error handling tests
 ```
 
-| Column | Values | Meaning |
+| 列 | 值 | 含义 |
 |--------|--------|---------|
-| `iteration` | integer | Loop counter starting at 0 (baseline) |
-| `commit` | short SHA or `-` | Git commit if kept; `-` if discarded |
-| `metric` | float | Raw metric value from verify command |
-| `delta` | signed float | Change from previous kept iteration |
-| `guard` | `pass`, `fail`, `-` | Guard result; `-` if no guard set |
-| `status` | `baseline`, `keep`, `discard`, `rework` | Outcome of this iteration |
-| `description` | string | One-line summary of what changed |
+| `iteration` | 整数 | 从 0（基线）开始的循环计数器 |
+| `commit` | 短 SHA 或 `-` | 保留时的 git 提交；丢弃时为 `-` |
+| `metric` | 浮点数 | 来自 verify 命令的原始指标值 |
+| `delta` | 有符号浮点数 | 相对于上一次保留迭代的变化 |
+| `guard` | `pass`、`fail`、`-` | Guard 结果；未设置 guard 时为 `-` |
+| `status` | `baseline`、`keep`、`discard`、`rework` | 本次迭代的结果 |
+| `description` | 字符串 | 变更内容的单行摘要 |
 
-### How to read results logs
+### 如何阅读结果日志
 
-Claude reads the full log at the start of each iteration. It uses the history to avoid repeating failed approaches and to combine successful patterns.
+Claude 在每次迭代开始时读取完整日志。它利用历史记录避免重复失败的方案，并将成功的模式组合起来。
 
-### Progress summaries
+### 进度摘要
 
-Every 10 iterations, Claude prints an inline summary:
+每 10 次迭代，Claude 打印一个内联摘要：
 
 ```
 === Progress (iteration 20) ===
@@ -545,7 +545,7 @@ Keeps: 8 | Discards: 11 | Crashes: 1
 Best so far: +3.2% (iteration 14 — add payment edge case tests)
 ```
 
-### Bounded loop final summary
+### 有界循环最终摘要
 
 ```
 === Autoresearch Complete (25/25 iterations) ===
@@ -556,231 +556,231 @@ Best iteration: #18 — add tests for payment processing edge cases
 
 ---
 
-## Performance Tips
+## 性能提示
 
-### Fast verify commands = more experiments
+### 快速验证命令 = 更多实验
 
-Every second saved in verification is an extra experiment per minute. Optimize the verify command before launching a long run.
+验证中节省的每一秒都是每分钟多一次实验的机会。在启动长时间运行之前优化 verify 命令。
 
-| Slow | Fast |
+| 慢 | 快 |
 |------|------|
-| Full E2E suite (minutes) | Unit tests only (seconds) |
-| Build entire project | Build only changed module |
-| Run all coverage | `--testPathPattern` target dir |
-| Lighthouse real browser | Lighthouse `--preset desktop` |
+| 完整 E2E 套件（分钟） | 仅单元测试（秒） |
+| 构建整个项目 | 仅构建变更的模块 |
+| 运行全部覆盖率 | `--testPathPattern` 目标目录 |
+| 真实浏览器 Lighthouse | Lighthouse `--preset desktop` |
 
-### Scope narrowing for focused runs
+### 范围缩小以进行专注运行
 
-Narrow scope = faster context load = bolder experiments. Claude reads all in-scope files each iteration — keep scope tight.
+范围越窄 = 上下文加载越快 = 实验越大胆。Claude 每次迭代读取所有范围内文件——保持范围精简。
 
 ```
-# Too broad
+# 太宽泛
 Scope: src/**/*.ts
 
-# Better for targeted work
+# 针对目标工作更好
 Scope: src/api/payments/**/*.ts
 ```
 
-### When to use bounded vs unbounded
+### 何时使用有界与无界模式
 
-| Scenario | Mode | Iterations |
+| 场景 | 模式 | 迭代次数 |
 |----------|------|-----------|
-| Overnight deep optimization | Unbounded | unlimited |
-| CI/CD gating | Bounded | 5-10 |
-| Targeted bug fix | Bounded | 5 |
-| Moderate improvement sprint | Bounded | 15-25 |
-| Exploratory | Bounded | 15 |
-| Deep ML training optimization | Bounded | 50+ |
+| 整夜深度优化 | 无界 | 无限 |
+| CI/CD 门控 | 有界 | 5-10 |
+| 针对性 bug 修复 | 有界 | 5 |
+| 适度改进冲刺 | 有界 | 15-25 |
+| 探索性 | 有界 | 15 |
+| 深度机器学习训练优化 | 有界 | 50+ |
 
-### Optimal iteration counts by task type
+### 按任务类型的最优迭代次数
 
-- **Syntax/type errors** — 5-10; usually resolved quickly
-- **Test coverage** — 15-25; incremental additions compound
-- **Performance/Lighthouse** — 20-50; requires exploration
-- **Refactoring** — 15-30; conservative changes add up
-- **Content quality** — 10-20; diminishing returns after goal
-
----
-
-## Core Principles
-
-7 principles extracted from [Karpathy's autoresearch](https://github.com/karpathy/autoresearch), generalized to any domain.
-
-### 1. Constraint = Enabler
-
-Autonomy succeeds through intentional constraint, not despite it. A narrow scope that fits agent context, a fixed iteration budget, and a single mechanical success criterion are what make unsupervised improvement possible.
-
-| Autoresearch | Generalized |
-|---|---|
-| 630-line training codebase | Bounded scope that fits agent context |
-| 5-minute time budget per iteration | Fixed iteration cost |
-| One metric (val_bpb) | Single mechanical success criterion |
-
-### 2. Strategy != Tactics
-
-Humans set direction (what to improve). Agents execute iterations (how to improve it). Mixing the two — asking Claude to also choose the goal — produces unfocused loops.
-
-| Strategic (Human) | Tactical (Agent) |
-|---|---|
-| "Improve page load speed" | "Lazy-load images, code-split routes" |
-| "Increase test coverage" | "Add tests for uncovered edge cases" |
-| "Reduce API errors" | "Add retry logic, improve validation" |
-
-### 3. Mechanical Metrics Only
-
-The loop breaks if the metric requires judgment. Claude cannot act on "looks cleaner" — it needs a number.
-
-Good: `npm test -- --coverage | grep "All files"` outputs `87.3%`
-
-Bad: "Looks better", "probably improved" — kills the feedback loop.
-
-### 4. Fast Verification
-
-Verification speed determines experiment throughput. A 30-second verify command gives 2 experiments per minute. A 5-second command gives 12.
-
-| Fast (enables iteration) | Slow (kills iteration) |
-|---|---|
-| Unit tests (seconds) | Full E2E suite (minutes) |
-| Type check (seconds) | Manual QA (hours) |
-| Lint check (instant) | Code review (async) |
-
-### 5. Iteration Cost Shapes Behavior
-
-Cheap iteration encourages bold exploration and many experiments. Expensive iteration forces Claude to be conservative. Optimize verify speed to unlock better results.
-
-### 6. Git as Memory
-
-Every successful change is committed before verification. Failures are reverted. The git log becomes Claude's research journal — enabling causality tracking, stacking wins, and pattern learning across iterations.
-
-### 7. Honest Limitations
-
-If the agent hits a wall — missing permissions, an external dependency, or a decision requiring human judgment — it says so clearly instead of guessing or silently degrading. Trust the discard mechanism.
+- **语法/类型错误** — 5-10；通常很快解决
+- **测试覆盖率** — 15-25；增量添加积累
+- **性能/Lighthouse** — 20-50；需要探索
+- **重构** — 15-30；保守变更积累
+- **内容质量** — 10-20；达到目标后收益递减
 
 ---
 
-### Working with noisy metrics
+## 核心原则
 
-Some metrics fluctuate between runs (benchmark times, Lighthouse scores, ML loss). Configure noise handling:
+从 [Karpathy 的 autoresearch](https://github.com/karpathy/autoresearch) 中提炼的 7 条原则，推广到任何领域。
+
+### 1. 约束 = 赋能者
+
+自主性通过有意约束而成功，而非尽管有约束。适合代理上下文的窄范围、固定迭代预算和单一机械成功标准，使无监督改进成为可能。
+
+| Autoresearch | 推广版 |
+|---|---|
+| 630 行训练代码库 | 适合代理上下文的有界范围 |
+| 每次迭代 5 分钟时间预算 | 固定迭代成本 |
+| 一个指标（val_bpb） | 单一机械成功标准 |
+
+### 2. 战略 != 战术
+
+人类设定方向（改善什么）。代理执行迭代（如何改善）。将两者混合——让 Claude 也选择目标——会产生不专注的循环。
+
+| 战略（人类） | 战术（代理） |
+|---|---|
+| "提高页面加载速度" | "懒加载图片，代码分割路由" |
+| "提高测试覆盖率" | "为未覆盖的边缘案例添加测试" |
+| "减少 API 错误" | "添加重试逻辑，改进验证" |
+
+### 3. 只用机械指标
+
+如果指标需要判断，循环就会中断。Claude 无法根据"看起来更干净"行动——它需要一个数字。
+
+好的：`npm test -- --coverage | grep "All files"` 输出 `87.3%`
+
+坏的："看起来更好"、"可能改善了"——扼杀反馈循环。
+
+### 4. 快速验证
+
+验证速度决定实验吞吐量。30 秒的 verify 命令每分钟给出 2 次实验。5 秒的命令每分钟给出 12 次。
+
+| 快速（支持迭代） | 慢速（扼杀迭代） |
+|---|---|
+| 单元测试（秒） | 完整 E2E 套件（分钟） |
+| 类型检查（秒） | 人工 QA（小时） |
+| Lint 检查（即时） | 代码审查（异步） |
+
+### 5. 迭代成本塑造行为
+
+廉价的迭代鼓励大胆探索和大量实验。昂贵的迭代迫使 Claude 保守。优化验证速度以解锁更好的结果。
+
+### 6. Git 即记忆
+
+每个成功的变更在验证前都会提交。失败则回滚。git 日志成为 Claude 的研究日记——支持跨迭代的因果追踪、成果叠加和模式学习。
+
+### 7. 诚实面对局限性
+
+如果代理碰到了障碍——缺少权限、外部依赖或需要人类判断的决策——它会清晰地说明，而不是猜测或悄悄降级。信任丢弃机制。
+
+---
+
+### 处理嘈杂指标
+
+某些指标在运行之间会波动（基准时间、Lighthouse 分数、机器学习损失）。配置噪声处理：
 
 ```
 /autoresearch
 Goal: Reduce API response time below 100ms
 Verify: wrk -t2 -c10 -d10s http://localhost:3000/api 2>&1 | grep 'Avg Lat' | awk '{print $2}'
-Noise: high          # run verify 3 times, use median
-Min-Delta: 5.0       # only keep if improvement > 5ms
-Noise-Runs: 5        # use 5 runs instead of default 3
+Noise: high          # 运行 verify 3 次，使用中位数
+Min-Delta: 5.0       # 仅在改善 > 5ms 时保留
+Noise-Runs: 5        # 使用 5 次运行而非默认的 3 次
 ```
 
-| Metric Type | Noise Level | Recommended Config |
+| 指标类型 | 噪声级别 | 推荐配置 |
 |-------------|-------------|-------------------|
-| Test coverage | None | No config needed |
-| Bundle size | None | No config needed |
-| Benchmark time | Medium | `Noise: high` |
-| Lighthouse score | Medium | `Noise: high` + `Noise-Runs: 5` |
-| ML training loss | High | `Noise: high` + `Min-Delta: 0.01` + environment pinning |
-| API latency | High | `Noise: high` + `Min-Delta: 5.0` + warm-up |
+| 测试覆盖率 | 无 | 无需配置 |
+| 包体积 | 无 | 无需配置 |
+| 基准测试时间 | 中等 | `Noise: high` |
+| Lighthouse 分数 | 中等 | `Noise: high` + `Noise-Runs: 5` |
+| 机器学习训练损失 | 高 | `Noise: high` + `Min-Delta: 0.01` + 环境固定 |
+| API 延迟 | 高 | `Noise: high` + `Min-Delta: 5.0` + 预热 |
 
-For detailed noise handling strategies (multi-run, confirmation runs, environment pinning), see the [autonomous loop protocol](../skills/autoresearch/references/autonomous-loop-protocol.md#phase-51-noise-handling).
-
----
-
-## FAQ
-
-**Q: I don't know what metric to use.**
-A: Run `/autoresearch:plan` — it analyzes your codebase, suggests metrics, and dry-runs the verify command before you launch.
-
-**Q: Does this work with any project?**
-A: Yes. Any language, framework, or domain. If you can measure it with a command, autoresearch can optimize it.
-
-**Q: How do I stop the loop?**
-A: `Ctrl+C` or add `Iterations: N` for bounded runs. Claude commits before verifying, so your last successful state is always in git.
-
-**Q: Can I use this for non-code tasks?**
-A: Absolutely. Sales emails, marketing copy, HR policies, research papers — anything with a measurable metric works.
-
-**Q: Does /autoresearch:security modify my code?**
-A: No. It's read-only by default. Use `--fix` to opt into auto-remediation of confirmed Critical/High findings.
-
-**Q: Can I chain commands?**
-A: Yes. Run `debug → fix → ship`, or `plan → loop → ship`, or `scenario → debug → fix`. Each command's output feeds the next.
-
-**Q: What's the difference between Metric and Guard?**
-A: Metric = "did we improve?" (the goal). Guard = "did we break anything?" (safety net). If metric improves but guard fails, Claude reworks the change.
-
-**Q: Can I use MCP servers during the loop?**
-A: Yes. Any MCP server configured in Claude Code is available — databases, analytics, APIs, etc.
-
-**Q: How many iterations should I run?**
-A: 5-10 for targeted fixes. 15-25 for moderate improvements. 50+ for deep optimization. Unlimited for overnight runs.
-
-**Q: Does it work in CI/CD?**
-A: Yes. Use `--fail-on` (security command) or bounded iterations with `Iterations: N`. See [CI/CD Integration](#cicd-integration).
-
-**Q: What if Claude makes things worse?**
-A: Every change is committed before verification. If worse, it's instantly `git revert`ed. Your codebase is always in a known-good state.
-
-**Q: Can I run it overnight?**
-A: Yes — that's the intended use for unbounded mode. Run `/autoresearch` without `Iterations:`, walk away, review results in the morning.
-
-**Q: What languages are supported?**
-A: All of them. The loop is language-agnostic. The verify command adapts to your tooling (npm, pytest, cargo, go test, etc.).
-
-**Q: How do I roll back if I don't like the results?**
-A: Every kept iteration is a git commit. Use `git log` to review, `git revert` or `git reset` to undo specific iterations. The TSV log tells you which commit corresponds to which result.
-
-**Q: Can I predict token/cost usage before a long run?**
-A: Use `/autoresearch:predict --budget 1.00` to get an estimate of findings and cost before committing to a full loop.
-
-**Q: What is adversarial mode?**
-A: `/autoresearch:security` uses red-team personas (security adversary, supply chain attacker, insider threat) to stress-test your codebase from an attacker's perspective rather than a reviewer's.
-
-**Q: What's a good budget for a first run?**
-A: Start with `Iterations: 10` to calibrate. Review the TSV log. If results look promising, remove the limit or increase to 25-50.
-
-### Can I use `learn` with monorepos?
-
-Yes. The scouting phase detects workspace configs (`package.json` workspaces, `lerna.json`, `pnpm-workspace.yaml`, `Cargo.toml [workspace]`) and notes the structure in the generation context. Use `--scope packages/api/**` to focus on a specific package.
-
-### What's the validation-fix loop?
-
-After generating docs, Claude runs `validate-docs.cjs` (if it exists) to check code references, internal links, and config keys. If any fail, it re-spawns the docs-manager with specific issues to fix — up to 3 retries. This prevents hallucinated code references that plague one-shot doc generators.
+有关详细的噪声处理策略（多次运行、确认运行、环境固定），请参阅[自主循环协议](../skills/autoresearch/references/autonomous-loop-protocol.md#phase-51-noise-handling)。
 
 ---
 
-## Crash Recovery
+## 常见问题
 
-| Failure Type | Automatic Response |
+**Q：我不知道该用什么指标。**
+A：运行 `/autoresearch:plan`——它分析你的代码库，建议指标，并在你启动前 dry-run verify 命令。
+
+**Q：这适用于任何项目吗？**
+A：是的。任何语言、框架或领域。如果你可以用命令测量它，autoresearch 就可以优化它。
+
+**Q：如何停止循环？**
+A：`Ctrl+C` 或添加 `Iterations: N` 进行有界运行。Claude 在验证前提交，所以你的最后成功状态总是在 git 中。
+
+**Q：我可以将其用于非代码任务吗？**
+A：完全可以。销售邮件、营销文案、HR 政策、研究论文——任何有可测量指标的东西都有效。
+
+**Q：/autoresearch:security 会修改我的代码吗？**
+A：默认不会。它是只读的。使用 `--fix` 选择加入对已确认 Critical/High 发现的自动修复。
+
+**Q：我可以链接命令吗？**
+A：可以。运行 `debug → fix → ship`，或 `plan → loop → ship`，或 `scenario → debug → fix`。每个命令的输出作为下一个命令的输入。
+
+**Q：Metric 和 Guard 有什么区别？**
+A：Metric = "我们改善了吗？"（目标）。Guard = "我们破坏了什么吗？"（安全网）。如果指标改善但 guard 失败，Claude 会重新处理变更。
+
+**Q：我可以在循环期间使用 MCP 服务器吗？**
+A：可以。Claude Code 中配置的任何 MCP 服务器都可用——数据库、分析、API 等。
+
+**Q：我应该运行多少次迭代？**
+A：针对性修复 5-10 次。适度改进 15-25 次。深度优化 50+。整夜运行无限制。
+
+**Q：它在 CI/CD 中有效吗？**
+A：有效。使用 `--fail-on`（security 命令）或带 `Iterations: N` 的有界迭代。参见 [CI/CD 集成](#cicd-集成)。
+
+**Q：如果 Claude 让情况变得更糟怎么办？**
+A：每个变更在验证前提交。如果更糟，立即 `git revert`。你的代码库始终处于已知的良好状态。
+
+**Q：我可以整夜运行它吗？**
+A：可以——这是无界模式的预期用途。运行 `/autoresearch` 不带 `Iterations:`，离开，早上审查结果。
+
+**Q：支持哪些语言？**
+A：全部。循环与语言无关。verify 命令适应你的工具链（npm、pytest、cargo、go test 等）。
+
+**Q：如果我不喜欢结果，如何回滚？**
+A：每个保留的迭代都是一个 git 提交。使用 `git log` 查看，`git revert` 或 `git reset` 撤销特定迭代。TSV 日志告诉你哪个提交对应哪个结果。
+
+**Q：我可以在长时间运行前预测 token/成本使用量吗？**
+A：使用 `/autoresearch:predict --budget 1.00` 在进行完整循环前估算发现结果和成本。
+
+**Q：什么是对抗模式？**
+A：`/autoresearch:security` 使用红队角色（安全对手、供应链攻击者、内部威胁）从攻击者而非审查者的角度压测你的代码库。
+
+**Q：第一次运行的好预算是多少？**
+A：从 `Iterations: 10` 开始校准。查看 TSV 日志。如果结果看起来有希望，移除限制或增加到 25-50。
+
+### 我可以在 monorepo 中使用 `learn` 吗？
+
+可以。探索阶段检测工作区配置（`package.json` workspaces、`lerna.json`、`pnpm-workspace.yaml`、`Cargo.toml [workspace]`）并在生成上下文中注明结构。使用 `--scope packages/api/**` 专注于特定包。
+
+### 什么是验证修复循环？
+
+生成文档后，Claude 运行 `validate-docs.cjs`（如果存在）检查代码引用、内部链接和配置键。如果有失败，它会重新启动文档管理器处理具体问题——最多重试 3 次。这防止了困扰一次性文档生成器的幻觉代码引用。
+
+---
+
+## 崩溃恢复
+
+| 失败类型 | 自动响应 |
 |---|---|
-| Syntax error | Fix immediately — does not count as an iteration |
-| Runtime error | Attempt fix (max 3 tries), then move on |
-| Resource exhaustion | Revert, try a smaller variant of the same idea |
-| Infinite loop / hang | Kill after timeout, revert, log as discard |
-| External dependency failure | Skip, log reason, try a different approach |
+| 语法错误 | 立即修复——不计为迭代 |
+| 运行时错误 | 尝试修复（最多 3 次），然后继续 |
+| 资源耗尽 | 回滚，尝试同一想法的更小变体 |
+| 无限循环/挂起 | 超时后终止，回滚，记录为丢弃 |
+| 外部依赖失败 | 跳过，记录原因，尝试不同方法 |
 
 ---
 
-## Troubleshooting
+## 故障排除
 
-### Common issues
+### 常见问题
 
-| Problem | Cause | Fix |
+| 问题 | 原因 | 解决方法 |
 |---------|-------|-----|
-| "Verify command failed" | Command doesn't work on current codebase | Run it manually first; use `/autoresearch:plan` to validate |
-| Metric doesn't improve | Scope too narrow or already near optimal | Expand scope, lower the goal, or try a different approach |
-| Guard keeps failing | Changes break existing behavior | Narrow scope further, or add the broken tests to scope |
-| Loop seems slow | Verify command takes too long | Optimize verify: use `--quick-eval`, reduce test scope, split suite |
-| Wrong metric extracted | Verify output format changed | Check output manually, adjust grep/jq pattern |
-| Crashes on first iteration | Missing dependency or bad path | Run verify command in terminal first to confirm it works |
+| "Verify command failed" | 命令在当前代码库上不起作用 | 先手动运行它；使用 `/autoresearch:plan` 验证 |
+| 指标没有改善 | 范围太窄或已接近最优 | 扩展范围，降低目标，或尝试不同方法 |
+| Guard 持续失败 | 变更破坏了现有行为 | 进一步缩小范围，或将损坏的测试添加到范围 |
+| 循环看起来很慢 | Verify 命令太慢 | 优化验证：使用 `--quick-eval`，减少测试范围，拆分套件 |
+| 提取的指标错误 | Verify 输出格式已更改 | 手动检查输出，调整 grep/jq 模式 |
+| 第一次迭代就崩溃 | 缺少依赖或路径错误 | 先在终端运行 verify 命令确认它能工作 |
 
-### When stuck — 5+ consecutive discards
+### 卡住时——连续 5 次以上丢弃
 
-If Claude accumulates 5 or more consecutive discards, it automatically escalates strategy:
+如果 Claude 累计连续 5 次以上丢弃，它会自动升级策略：
 
-1. Re-reads ALL in-scope files from scratch
-2. Re-reads the original goal statement
-3. Reviews the entire results log for patterns across all iterations
-4. Tries combining 2-3 successful changes from earlier iterations
-5. Tries the OPPOSITE approach of what hasn't worked
-6. Tries a radical architectural change (different algorithm, data structure, or abstraction)
+1. 重新从头读取所有范围内文件
+2. 重新读取原始目标声明
+3. 审查所有迭代的完整结果日志以寻找模式
+4. 尝试组合之前迭代中 2-3 个成功的变更
+5. 尝试之前失败方案的相反方法
+6. 尝试激进的架构变更（不同的算法、数据结构或抽象）
 
-If still stuck after escalation, expand scope or adjust the goal — you may have reached a local optimum that requires structural changes outside the current scope boundary.
+如果升级后仍然卡住，扩展范围或调整目标——你可能已经达到了需要当前范围边界之外的结构性变化的局部最优。

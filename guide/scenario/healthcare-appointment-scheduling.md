@@ -1,10 +1,10 @@
-# Scenario: Healthcare Appointment Scheduling
+# 场景：医疗预约排程
 
-> Explore failure modes in patient appointment booking, cancellation, insurance verification, provider availability, and HIPAA-compliant data handling.
+> 探索患者预约、取消、保险核验、提供者可用性以及符合 HIPAA 的数据处理中的失败模式。
 
 ---
 
-## The Command
+## 命令
 
 ```
 /autoresearch:scenario --domain business --depth deep
@@ -14,167 +14,167 @@ Iterations: 35
 
 ---
 
-## What This Explores
+## 探索内容
 
-Healthcare scheduling sits at the intersection of temporal constraints (provider availability, insurance windows), regulatory requirements (HIPAA, consent), and human-critical outcomes (missed appointments = delayed care). Bugs here aren't just UX annoyances — they can affect patient outcomes and trigger compliance violations.
+医疗排程处于时序约束（提供者可用性、保险窗口）、监管要求（HIPAA、知情同意）和人命关天的结果（错过预约 = 延误护理）的交汇处。这里的 bug 不仅是 UX 烦恼——它们可能影响患者结果并触发合规违规。
 
-**Key dimensions weighted:**
-- **Temporal** — appointment conflicts, insurance pre-auth expiry, no-show windows, timezone mismatches
-- **Permission** — HIPAA data access, patient consent workflows, provider access scope
-- **Concurrent** — double-booking, simultaneous slot selection, waitlist race conditions
-- **Integration** — insurance API timeout, EHR sync failure, telehealth platform down
-- **State transition** — cancel after check-in, reschedule during insurance pre-auth, no-show reversal
-
----
-
-## Example Situations Generated
-
-### Situation #1 — Double-booking from simultaneous slot selection
-**Dimension:** Concurrent | **Severity:** Critical
-
-**Preconditions:**
-- Dr. Smith has one remaining slot at 2:00 PM Tuesday
-- Patient A and Patient B both view the slot as available on their screens
-
-**Situation:**
-Both patients click "Book Now" within 2 seconds. Both requests arrive at the server. Without proper locking, both appointments are created for the same slot.
-
-**Expected Outcome:**
-First request succeeds. Second receives: "This slot was just booked. Here are nearby available times." No double-booking persisted.
-
-**Failure Signal:**
-Both patients receive confirmation emails. Provider's calendar shows two patients at 2:00 PM. Front desk discovers conflict at check-in.
-
-**Mitigations:**
-- Optimistic locking on appointment slots (version column, CAS operation)
-- Slot reservation with 5-minute TTL during checkout flow
-- Post-booking validation job that detects and resolves conflicts within 60 seconds
+**关键维度权重：**
+- **Temporal（时序）** — 预约冲突、保险预授权过期、缺席窗口、时区不匹配
+- **Permission（权限）** — HIPAA 数据访问、患者知情同意工作流、提供者访问范围
+- **Concurrent（并发）** — 双重预订、同时选择时段、候补名单竞态条件
+- **Integration（集成）** — 保险 API 超时、EHR 同步失败、远程医疗平台不可用
+- **State transition（状态转换）** — 签到后取消、保险预授权期间改期、缺席撤销
 
 ---
 
-### Situation #2 — Insurance pre-authorization expires before appointment
-**Dimension:** Temporal | **Severity:** High
+## 生成的示例情景
 
-**Preconditions:**
-- Specialist appointment requires insurance pre-authorization
-- Pre-auth approved with 30-day validity window
-- Appointment scheduled for day 28
+### 情景 #1 — 同时选择时段导致双重预订
+**维度：** Concurrent | **严重程度：** Critical
 
-**Situation:**
-Provider reschedules to day 35 due to emergency. Pre-auth is now expired. Patient arrives for appointment — insurance claim will be denied.
+**前提条件：**
+- 史密斯医生周二下午 2:00 只剩一个名额
+- 患者 A 和患者 B 都在屏幕上看到该名额可用
 
-**Expected Outcome:**
-System detects pre-auth expiry risk when rescheduling. Alerts: "Warning: Insurance pre-authorization expires on [date]. Rescheduling past this date requires new pre-auth." Blocks scheduling or flags for manual review.
+**情景：**
+两名患者在 2 秒内都点击了"立即预约"。两个请求都到达服务器。没有适当的锁定，两个预约都为同一时段创建。
 
-**Failure Signal:**
-Appointment proceeds without valid pre-auth. Insurance denies claim. Patient receives unexpected bill for $3,000+.
+**预期结果：**
+第一个请求成功。第二个收到："该时段刚被预约。以下是附近的可用时间。"没有双重预订持久化。
 
-**Mitigations:**
-- Pre-auth expiry check at booking AND rescheduling time
-- Automated pre-auth renewal trigger 7 days before expiry
-- Patient notification: "Your insurance authorization expires on [date] — please contact us if rescheduling"
+**失败信号：**
+两名患者都收到确认邮件。提供者日历在下午 2:00 显示两名患者。前台在签到时发现冲突。
 
----
-
-### Situation #3 — Patient data exposed in appointment confirmation email
-**Dimension:** Permission | **Severity:** Critical
-
-**Preconditions:**
-- Patient books appointment with a psychiatrist
-- Confirmation email template includes provider specialty and appointment type
-
-**Situation:**
-Email is sent to patient's shared family email account. Subject line reads: "Appointment Confirmed — Dr. Johnson, Psychiatry, Depression Follow-up." Family members see the email.
-
-**Expected Outcome:**
-Email contains minimal PHI: "Appointment Confirmed — [Date] [Time]." No provider specialty, no diagnosis, no appointment type. Patient can opt into detailed emails in privacy settings.
-
-**Failure Signal:**
-HIPAA violation via email disclosure. Patient's mental health treatment is exposed to unauthorized individuals.
-
-**Mitigations:**
-- Default to minimal-disclosure email templates (date + time only)
-- Patient-controlled detail level in communication preferences
-- HIPAA compliance review of ALL outbound communication templates
-- Secure patient portal for full appointment details (not email)
+**缓解措施：**
+- 预约时段的乐观锁定（版本列、CAS 操作）
+- 结账流程中的 5 分钟 TTL 时段预留
+- 签到后验证作业，在 60 秒内检测和解决冲突
 
 ---
 
-### Situation #4 — Timezone mismatch for telehealth appointment
-**Dimension:** Data variation | **Severity:** Medium
+### 情景 #2 — 预约前保险预授权过期
+**维度：** Temporal | **严重程度：** High
 
-**Preconditions:**
-- Patient is in EST (UTC-5), provider is in PST (UTC-8)
-- Patient books a telehealth appointment at "3:00 PM"
+**前提条件：**
+- 专科预约需要保险预授权
+- 预授权已批准，有效期 30 天
+- 预约安排在第 28 天
 
-**Situation:**
-System stores the appointment in UTC but displays in the viewer's local timezone. Patient sees 3:00 PM EST. Provider sees 12:00 PM PST. Calendar invite is generated in UTC. Patient's phone auto-converts to EST, but the reminder email says "3:00 PM" without timezone — provider interprets as their local time and joins at 3:00 PM PST (6:00 PM EST).
+**情景：**
+提供者因紧急情况改期到第 35 天。预授权现已过期。患者就诊时保险索赔将被拒绝。
 
-**Expected Outcome:**
-All communications include explicit timezone: "3:00 PM EST / 12:00 PM PST." Calendar invite (ICS) uses UTC with correct VTIMEZONE. Reminder shows both patient and provider timezones.
+**预期结果：**
+系统在改期时检测预授权过期风险。告警："警告：保险预授权将于 [日期] 到期。改期超过此日期需要新的预授权。"阻止排程或标记为人工审核。
 
-**Failure Signal:**
-Patient waits in telehealth room for 3 hours. Provider marks as no-show. Patient is charged a no-show fee for a timezone bug.
+**失败信号：**
+预约在没有有效预授权的情况下进行。保险拒绝索赔。患者收到意外的 3,000 美元以上账单。
 
-**Mitigations:**
-- Store all times in UTC, display with explicit timezone labels
-- Calendar invites include VTIMEZONE for both parties
-- Confirmation email: "Your appointment at 3:00 PM Eastern Time (12:00 PM Pacific for Dr. Smith)"
-
----
-
-### Situation #5 — Cancellation after insurance already billed
-**Dimension:** State transition | **Severity:** High
-
-**Preconditions:**
-- Patient completes telehealth appointment
-- Provider submits insurance claim within 5 minutes of appointment end
-- Insurance processes the claim
-
-**Situation:**
-Patient calls 30 minutes later saying the telehealth session froze and they couldn't hear the provider for the last 15 minutes. They request cancellation/rebooking. But the insurance claim is already submitted.
-
-**Expected Outcome:**
-System handles as a "partial completion" — allows rebooking without double-billing. Original claim is amended or voided. Patient is not charged twice.
-
-**Failure Signal:**
-Patient is billed for both the incomplete and the rescheduled appointment. Insurance denies second claim as "duplicate service."
-
-**Mitigations:**
-- "Dispute" workflow for completed appointments (distinct from cancellation)
-- Claim amendment API integration with insurance clearinghouse
-- Grace period (24h) before claims are finalized for submission
+**缓解措施：**
+- 在预约和改期时检查预授权过期
+- 过期前 7 天自动触发预授权续期
+- 患者通知："您的保险授权将于 [日期] 到期——如需改期请联系我们"
 
 ---
 
-### Situation #6 — Waitlist notification after patient already booked elsewhere
-**Dimension:** State transition | **Severity:** Low
+### 情景 #3 — 预约确认邮件中的患者数据暴露
+**维度：** Permission | **严重程度：** Critical
 
-**Preconditions:**
-- Patient joins waitlist for Dr. Smith (no availability for 3 weeks)
-- Patient books with Dr. Jones in the meantime
+**前提条件：**
+- 患者预约了精神科医生
+- 确认邮件模板包含提供者专科和预约类型
 
-**Situation:**
-A slot opens with Dr. Smith. System sends waitlist notification to the patient. Patient accepts without realizing they already have a conflicting appointment with Dr. Jones.
+**情景：**
+邮件发送到患者的家庭共享邮箱。主题行写道："预约已确认——约翰逊医生，精神科，抑郁症随访。"家庭成员看到了邮件。
 
-**Expected Outcome:**
-Waitlist acceptance checks for conflicts: "You have an existing appointment with Dr. Jones at 2:00 PM on the same day. Would you like to cancel that appointment and book with Dr. Smith instead?"
+**预期结果：**
+邮件包含最少的 PHI："预约已确认——[日期] [时间]。"不含提供者专科、诊断或预约类型。患者可以在隐私设置中选择接收详细邮件。
 
-**Failure Signal:**
-Patient ends up with two appointments on the same day. Misses one and is charged a no-show fee.
+**失败信号：**
+通过邮件披露违反 HIPAA。患者的心理健康治疗暴露给未经授权的个人。
 
-**Mitigations:**
-- Conflict detection at waitlist acceptance time
-- Auto-remove from waitlist when patient books a similar appointment
-- Waitlist notification includes patient's existing appointment schedule for that day
+**缓解措施：**
+- 默认使用最少披露邮件模板（仅日期 + 时间）
+- 患者在沟通偏好中控制详细程度
+- HIPAA 合规审查所有出站通信模板
+- 完整预约详情使用安全患者门户（不通过邮件）
 
 ---
 
-## Chain It
+### 情景 #4 — 远程医疗预约中的时区不匹配
+**维度：** Data variation | **严重程度：** Medium
+
+**前提条件：**
+- 患者在美国东部时间（UTC-5），提供者在太平洋时间（UTC-8）
+- 患者预约了"下午 3:00"的远程医疗预约
+
+**情景：**
+系统以 UTC 存储预约，但以查看者的本地时区显示。患者看到东部时间下午 3:00。提供者看到太平洋时间中午 12:00。日历邀请以 UTC 生成。患者手机自动转换为东部时间，但提醒邮件写"下午 3:00"没有时区——提供者将其解读为他们的本地时间，在太平洋时间下午 3:00（东部时间晚上 6:00）加入。
+
+**预期结果：**
+所有通信包含明确时区："东部时间下午 3:00 / 太平洋时间中午 12:00。"日历邀请（ICS）使用带正确 VTIMEZONE 的 UTC。提醒同时显示患者和提供者的时区。
+
+**失败信号：**
+患者在远程医疗室等待 3 小时。提供者标记为缺席。患者因时区 bug 被收取缺席费用。
+
+**缓解措施：**
+- 以 UTC 存储所有时间，显示时带明确时区标签
+- 日历邀请为双方包含 VTIMEZONE
+- 确认邮件："您的预约时间为东部时间下午 3:00（史密斯医生的太平洋时间中午 12:00）"
+
+---
+
+### 情景 #5 — 保险已计费后取消
+**维度：** State transition | **严重程度：** High
+
+**前提条件：**
+- 患者完成了远程医疗预约
+- 提供者在预约结束后 5 分钟内提交了保险索赔
+- 保险已处理该索赔
+
+**情景：**
+患者 30 分钟后致电，称远程医疗会话在最后 15 分钟冻结，无法听到提供者声音。他们要求取消/重新预约。但保险索赔已提交。
+
+**预期结果：**
+系统将其处理为"部分完成"——允许重新预约，不会重复计费。原始索赔被修改或作废。患者不被收取两次费用。
+
+**失败信号：**
+患者为不完整和重新安排的预约都被收费。保险拒绝第二笔索赔，称为"重复服务"。
+
+**缓解措施：**
+- 已完成预约的"争议"工作流（与取消不同）
+- 与保险交换所的索赔修改 API 集成
+- 索赔提交前的宽限期（24 小时）
+
+---
+
+### 情景 #6 — 患者已在别处预约后的候补通知
+**维度：** State transition | **严重程度：** Low
+
+**前提条件：**
+- 患者加入了史密斯医生的候补名单（3 周内无可用名额）
+- 患者同时与琼斯医生预约
+
+**情景：**
+史密斯医生的一个名额开放。系统向患者发送候补通知。患者接受，没有意识到他们已有与琼斯医生冲突的预约。
+
+**预期结果：**
+候补名单接受时检查冲突："您同一天下午 2:00 已有与琼斯医生的预约。是否要取消那次预约并改约史密斯医生？"
+
+**失败信号：**
+患者在同一天最终有两个预约。错过一个被收取缺席费用。
+
+**缓解措施：**
+- 候补接受时的冲突检测
+- 当患者预约类似预约时自动从候补名单移除
+- 候补通知包含患者当天的现有预约时间表
+
+---
+
+## 链式组合
 
 ### scenario → security
 ```bash
-# HIPAA compliance audit on the scheduling system
+# 对排程系统进行 HIPAA 合规审计
 /autoresearch:security
 Scope: src/appointments/**, src/patients/**, src/notifications/**
 Focus: PHI exposure, access controls, audit logging, HIPAA compliance
@@ -193,7 +193,7 @@ Guard: npm test
 Iterations: 20
 ```
 
-### predict → scenario (comprehensive)
+### predict → scenario（综合版）
 ```bash
 /autoresearch:predict --chain scenario,security,fix,ship
 Scope: src/appointments/**
@@ -202,18 +202,18 @@ Goal: Ensure appointment scheduling handles all edge cases and is HIPAA-complian
 
 ---
 
-## Tips
+## 技巧
 
-**Run with `--domain business` not `--domain software`.** Healthcare scheduling bugs are process bugs, not just code bugs. Business domain produces scenarios in stakeholder language that maps directly to compliance requirements and process documentation.
+**使用 `--domain business` 而非 `--domain software` 运行。** 医疗排程 bug 是流程 bug，不仅仅是代码 bug。业务领域以利益相关者语言生成场景，直接映射到合规要求和流程文档。
 
-**Always follow up with a security audit.** Any system handling PHI (Protected Health Information) needs `/autoresearch:security` focused on data access, audit logging, and communication templates. HIPAA violations carry fines of $100-$50,000 per violation.
+**始终后续进行安全审计。** 任何处理 PHI（受保护健康信息）的系统都需要专注于数据访问、审计日志和通信模板的 `/autoresearch:security`。HIPAA 违规罚款为每次违规 100 至 50,000 美元。
 
-**Timezone is a first-class concern.** Telehealth has made timezone bugs a top-5 scheduling issue. Run a dedicated shallow scenario just for timezones: `/autoresearch:scenario --depth shallow --focus edge-cases` with `Scenario: Telehealth appointment across timezones including DST transition`.
+**时区是头等公民。** 远程医疗使时区 bug 成为排程问题前五名。专门针对时区运行浅层场景：`/autoresearch:scenario --depth shallow --focus edge-cases`，场景为 `Telehealth appointment across timezones including DST transition`。
 
 ---
 
 <div align="center">
 
-**[Scenario Guides](README.md)** | **[Scenario Command Reference](../autoresearch-scenario.md)** | **[Chains & Combinations](../chains-and-combinations.md)**
+**[场景指南](README.md)** | **[场景命令参考](../autoresearch-scenario.md)** | **[链式组合](../chains-and-combinations.md)**
 
 </div>

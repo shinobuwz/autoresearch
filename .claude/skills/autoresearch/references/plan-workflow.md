@@ -1,19 +1,19 @@
-# Plan Workflow — /autoresearch:plan
+# 计划工作流 —— /autoresearch:plan
 
-Convert a textual goal into a validated, ready-to-execute autoresearch configuration.
+将文字目标转换为经过验证、可立即执行的 autoresearch 配置。
 
-**Output:** A complete `/autoresearch` invocation with Scope, Metric, Direction, and Verify — all validated before launch.
+**输出：** 一个完整的 `/autoresearch` 调用，包含 Scope、Metric、Direction 和 Verify —— 所有内容在启动前均已验证。
 
-## Trigger
+## 触发条件
 
-- User invokes `/autoresearch:plan`
-- User says "help me set up autoresearch", "plan an autoresearch run", "what should my metric be"
+- 用户调用 `/autoresearch:plan`
+- 用户说"帮我设置 autoresearch"、"规划一次 autoresearch 运行"、"我的指标应该是什么"
 
-## Workflow
+## 工作流
 
-### Phase 1: Capture Goal
+### 第 1 阶段：捕获目标
 
-**CRITICAL — BLOCKING PREREQUISITE:** If no goal is provided inline, you MUST use `AskUserQuestion` to capture it. DO NOT skip this step or proceed to Phase 2 without a goal.
+**关键 —— 阻塞性前提条件：** 如果没有内联提供目标，你**必须**使用 `AskUserQuestion` 来捕获它。不要跳过此步骤，不要在没有目标的情况下进入第 2 阶段。
 
 ```
 AskUserQuestion:
@@ -30,18 +30,18 @@ AskUserQuestion:
       description: "Reduce LOC, eliminate patterns, simplify architecture"
 ```
 
-If user provides goal text directly, skip to Phase 2.
+如果用户直接提供目标文本，跳到第 2 阶段。
 
-### Phase 2: Analyze Context
+### 第 2 阶段：分析上下文
 
-1. Read codebase structure (package.json, project files, test config)
-2. Identify domain: backend, frontend, ML, content, DevOps, etc.
-3. Detect existing tooling: test runner, linter, bundler, benchmark scripts
-4. Infer likely metric candidates from goal + tooling
+1. 读取代码库结构（package.json、项目文件、测试配置）
+2. 识别领域：后端、前端、ML、内容、DevOps 等
+3. 检测现有工具：测试运行器、Linter、打包器、基准脚本
+4. 根据目标 + 工具推断可能的指标候选项
 
-### Phase 3: Define Scope
+### 第 3 阶段：定义范围
 
-Present scope options based on codebase analysis:
+根据代码库分析展示范围选项：
 
 ```
 AskUserQuestion:
@@ -56,16 +56,16 @@ AskUserQuestion:
       description: "All source files (use with caution)"
 ```
 
-**Scope validation rules:**
-- Scope must resolve to at least 1 file (run glob, confirm matches)
-- Warn if scope exceeds 50 files (agent context may struggle)
-- Warn if scope includes test files AND source files (prefer separating)
+**范围验证规则：**
+- 范围必须解析为至少 1 个文件（运行 glob，确认匹配）
+- 如果范围超过 50 个文件则发出警告（Agent 上下文可能有困难）
+- 如果范围同时包含测试文件和源文件则发出警告（建议分开）
 
-### Phase 4: Define Metric
+### 第 4 阶段：定义指标
 
-This is the critical step. The metric must be **mechanical** — extractable from a command output as a single number.
+这是关键步骤。指标必须是**机械化**的 —— 可从命令输出中提取为单个数字。
 
-Present metric options based on goal + tooling:
+根据目标 + 工具展示指标选项：
 
 ```
 AskUserQuestion:
@@ -80,20 +80,20 @@ AskUserQuestion:
       description: "{what it measures} — extracted via: {command snippet}"
 ```
 
-**Metric validation rules (CRITICAL):**
+**指标验证规则（关键）：**
 
-| Check | Pass | Fail |
-|-------|------|------|
-| Outputs a number | `87.3`, `0.95`, `42` | `PASS`, `looks good`, `✓` |
-| Extractable by command | `grep`, `awk`, `jq` | Requires human judgment |
-| Deterministic | Same input → same output | Random, flaky, time-dependent |
-| Fast | < 30 seconds | > 2 minutes |
+| 检查 | 通过 | 失败 |
+|------|------|------|
+| 输出数字 | `87.3`、`0.95`、`42` | `PASS`、`looks good`、`✓` |
+| 可由命令提取 | `grep`、`awk`、`jq` | 需要人工判断 |
+| 确定性 | 相同输入 → 相同输出 | 随机、不稳定、时间依赖 |
+| 快速 | < 30 秒 | > 2 分钟 |
 
-If metric fails validation, explain why and suggest alternatives. **Do not proceed until metric is mechanical.**
+如果指标验证失败，解释原因并建议替代方案。**在指标机械化之前不要继续。**
 
-### Phase 4.5: Define Guard (Optional)
+### 第 4.5 阶段：定义 Guard（可选）
 
-Ask if the user wants a guard command to prevent regressions:
+询问用户是否需要 guard 命令来防止回归：
 
 ```
 AskUserQuestion:
@@ -108,16 +108,16 @@ AskUserQuestion:
       description: "Skip — the metric is enough (e.g., test coverage where tests ARE the metric)"
 ```
 
-**Guard suggestion rules:**
-- If metric is performance/benchmark/bundle size → suggest `{test_command}` as guard
-- If metric is Lighthouse/accessibility → suggest `{test_command}` as guard
-- If metric is refactoring (LOC reduction) → suggest `{test_command} && {typecheck_command}` as guard
-- If metric IS tests (coverage, pass count) → suggest "No guard needed" as default
-- If no test runner detected → suggest "No guard needed" with note
+**Guard 建议规则：**
+- 如果指标是性能/基准/包大小 → 建议将 `{test_command}` 作为 guard
+- 如果指标是 Lighthouse/可访问性 → 建议将 `{test_command}` 作为 guard
+- 如果指标是重构（LOC 减少）→ 建议 `{test_command} && {typecheck_command}` 作为 guard
+- 如果指标**就是**测试（覆盖率、通过数）→ 建议"不需要 guard"作为默认值
+- 如果未检测到测试运行器 → 建议"不需要 guard"并附加说明
 
-**Guard validation:** If guard is set, run it once to confirm it passes on current codebase. If it fails, help user fix it before proceeding.
+**Guard 验证：** 如果设置了 guard，运行一次以确认它在当前代码库上通过。如果失败，在继续之前帮助用户修复。
 
-### Phase 5: Define Direction
+### 第 5 阶段：定义方向
 
 ```
 AskUserQuestion:
@@ -130,14 +130,14 @@ AskUserQuestion:
       description: "Error count, response time, bundle size, LOC"
 ```
 
-### Phase 6: Define Verify Command
+### 第 6 阶段：定义 Verify 命令
 
-Construct the verification command that:
-1. Runs the tool/test/benchmark
-2. Extracts the metric as a single number
-3. Exits 0 on success, non-zero on crash
+构建满足以下条件的验证命令：
+1. 运行工具/测试/基准
+2. 将指标提取为单个数字
+3. 成功时退出代码为 0，崩溃时为非零
 
-Present the constructed command:
+展示构建好的命令：
 
 ```
 AskUserQuestion:
@@ -152,13 +152,13 @@ AskUserQuestion:
       description: "Let me provide a custom verify command"
 ```
 
-**Verify validation (MANDATORY — run before accepting):**
+**Verify 验证（强制 —— 运行后再接受）：**
 
-1. **Dry run** the verify command on current codebase
-2. Confirm it exits with code 0
-3. Confirm output contains a parseable number
-4. Record the baseline metric value
-5. If dry run fails → show error, ask user to fix, re-validate
+1. 在当前代码库上**试运行** verify 命令
+2. 确认它以退出代码 0 退出
+3. 确认输出包含可解析的数字
+4. 记录基线指标值
+5. 如果试运行失败 → 显示错误，请用户修复，重新验证
 
 ```
 Dry run result:
@@ -169,11 +169,11 @@ Dry run result:
   Status: ✓ VALID / ✗ INVALID — {reason}
 ```
 
-**Do not proceed if verify command fails dry run.** Help user fix it.
+**如果 verify 命令试运行失败，不要继续。** 帮助用户修复它。
 
-### Phase 7: Confirm & Launch
+### 第 7 阶段：确认并启动
 
-Present the complete configuration:
+展示完整配置：
 
 ```markdown
 ## Autoresearch Configuration
@@ -195,9 +195,9 @@ Verify: {verify_command}
 Guard: {guard_command}
 ```
 
-If no guard was set, omit the Guard line from the output.
+如果未设置 guard，从输出中省略 Guard 行。
 
-Then ask:
+然后询问：
 
 ```
 AskUserQuestion:
@@ -212,58 +212,58 @@ AskUserQuestion:
       description: "Just show me the command, I'll run it myself later"
 ```
 
-If "Launch now — unlimited": invoke `/autoresearch` with the configuration.
-If "Launch now — bounded": ask for iteration count, then invoke `/autoresearch` with `Iterations: N` in the inline config.
-If "Copy config only": output the ready-to-paste command block and stop.
+如果"立即启动 — 无限"：使用配置调用 `/autoresearch`。
+如果"立即启动 — 有界"：询问迭代次数，然后在内联配置中带 `Iterations: N` 调用 `/autoresearch`。
+如果"仅复制配置"：输出可粘贴的命令块并停止。
 
-## Metric Suggestion Database
+## 指标建议数据库
 
-Use these as starting points based on detected domain/tooling:
+根据检测到的领域/工具作为起点使用：
 
-### Code Quality
-| Goal Pattern | Metric | Verify Template |
-|---|---|---|
-| test coverage | Coverage % | `{test_runner} --coverage \| grep "All files"` |
-| type safety | `any` count | `grep -r ":\s*any" {scope} --include="*.ts" \| wc -l` |
-| lint errors | Error count | `{linter} {scope} 2>&1 \| grep -c "error"` |
-| build errors | Error count | `{build_cmd} 2>&1 \| grep -c "error"` |
+### 代码质量
+| 目标模式 | 指标 | Verify 模板 |
+|---------|------|------------|
+| 测试覆盖率 | 覆盖率 % | `{test_runner} --coverage \| grep "All files"` |
+| 类型安全 | `any` 数量 | `grep -r ":\s*any" {scope} --include="*.ts" \| wc -l` |
+| Lint 错误 | 错误数 | `{linter} {scope} 2>&1 \| grep -c "error"` |
+| 构建错误 | 错误数 | `{build_cmd} 2>&1 \| grep -c "error"` |
 
-### Performance
-| Goal Pattern | Metric | Verify Template |
-|---|---|---|
-| bundle size | Size in KB | `{build_cmd} 2>&1 \| grep "First Load JS"` |
-| response time | Time in ms | `{bench_cmd} \| grep "p95"` |
-| lighthouse | Score 0-100 | `npx lighthouse {url} --output json --quiet \| jq '.categories.performance.score * 100'` |
-| build time | Time in seconds | `time {build_cmd} 2>&1 \| grep real` |
+### 性能
+| 目标模式 | 指标 | Verify 模板 |
+|---------|------|------------|
+| 包大小 | KB 大小 | `{build_cmd} 2>&1 \| grep "First Load JS"` |
+| 响应时间 | 毫秒 | `{bench_cmd} \| grep "p95"` |
+| Lighthouse | 0-100 分 | `npx lighthouse {url} --output json --quiet \| jq '.categories.performance.score * 100'` |
+| 构建时间 | 秒 | `time {build_cmd} 2>&1 \| grep real` |
 
-### Content
-| Goal Pattern | Metric | Verify Template |
-|---|---|---|
-| readability | Flesch score | `node scripts/readability.js {file}` |
-| word count | Word count | `wc -w {scope}` |
-| SEO score | Score 0-100 | `node scripts/seo-score.js {file}` |
+### 内容
+| 目标模式 | 指标 | Verify 模板 |
+|---------|------|------------|
+| 可读性 | Flesch 分数 | `node scripts/readability.js {file}` |
+| 字数 | 字数 | `wc -w {scope}` |
+| SEO 分数 | 0-100 分 | `node scripts/seo-score.js {file}` |
 
-### Refactoring
-| Goal Pattern | Metric | Verify Template |
-|---|---|---|
-| reduce LOC | Line count | `{test_cmd} && find {scope} -name "*.ts" \| xargs wc -l \| tail -1` |
-| reduce complexity | Cyclomatic complexity | `npx complexity-report {scope} \| grep "average"` |
-| eliminate pattern | Pattern count | `grep -r "{pattern}" {scope} \| wc -l` |
+### 重构
+| 目标模式 | 指标 | Verify 模板 |
+|---------|------|------------|
+| 减少 LOC | 行数 | `{test_cmd} && find {scope} -name "*.ts" \| xargs wc -l \| tail -1` |
+| 降低复杂度 | 圈复杂度 | `npx complexity-report {scope} \| grep "average"` |
+| 消除模式 | 模式数量 | `grep -r "{pattern}" {scope} \| wc -l` |
 
-## Error Recovery
+## 错误恢复
 
-| Error | Recovery |
-|---|---|
-| No test runner detected | Ask user for test command |
-| Verify command fails | Show error, suggest fix, re-validate |
-| Metric not parseable | Suggest adding `grep`/`awk` to extract number |
-| Scope resolves to 0 files | Show glob result, ask user to fix pattern |
-| Scope too broad (>100 files) | Suggest narrowing, warn about context limits |
+| 错误 | 恢复 |
+|------|------|
+| 未检测到测试运行器 | 询问用户提供测试命令 |
+| Verify 命令失败 | 显示错误，建议修复，重新验证 |
+| 指标不可解析 | 建议添加 `grep`/`awk` 以提取数字 |
+| 范围解析为 0 个文件 | 显示 glob 结果，请用户修复模式 |
+| 范围太宽（>100 个文件） | 建议缩小，警告上下文限制 |
 
-## Anti-Patterns
+## 反模式
 
-- **Do NOT accept subjective metrics** — "looks better" is not a metric
-- **Do NOT skip the dry run** — always validate verify command works
-- **Do NOT suggest verify commands you haven't tested** — run it first
-- **Do NOT overwhelm with questions** — max 5-6 questions total across all phases
-- **Do NOT auto-launch without explicit user consent** — always confirm at Phase 7
+- **不要接受主观指标** —— "看起来更好"不是指标
+- **不要跳过试运行** —— 始终验证 verify 命令有效
+- **不要建议未经测试的 verify 命令** —— 先运行它
+- **不要用问题淹没用户** —— 所有阶段总共最多 5-6 个问题
+- **不要在没有明确用户同意的情况下自动启动** —— 始终在第 7 阶段确认

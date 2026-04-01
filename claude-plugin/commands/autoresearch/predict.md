@@ -1,37 +1,37 @@
 ---
 name: autoresearch:predict
-description: Multi-persona swarm prediction — pre-analyze code from multiple expert perspectives using file-based knowledge representation. Zero external dependencies.
+description: 多角色群体预测 —— 使用基于文件的知识表示从多个专家视角预分析代码。零外部依赖。
 argument-hint: "[goal/focus] [--scope <glob>] [--chain debug|security|fix|ship|scenario] [--depth shallow|standard|deep] [--personas N] [--rounds N] [--adversarial] [--budget <N>] [--fail-on <severity>] [--iterations N]"
 ---
 
-EXECUTE IMMEDIATELY — do not deliberate, do not ask clarifying questions before reading the protocol.
+立即执行 —— 在读取协议之前不要犹豫，不要询问澄清问题。
 
-## Argument Parsing (do this FIRST)
+## 参数解析（最先执行）
 
-Extract these from $ARGUMENTS — the user may provide extensive context alongside flags. Ignore prose and extract ONLY flags/config:
+从 $ARGUMENTS 中提取以下内容 —— 用户可能在标志旁提供大量上下文。忽略散文，仅提取标志/配置：
 
-- `--scope <glob>` or `Scope:` — file globs to analyze
-- `--chain <targets>` or `Chain:` — comma-separated: debug,security,fix,ship,scenario
-- `--depth <level>` or `Depth:` — shallow (3 personas, 1 round), standard (5, 2), deep (8, 3)
-- `--personas N` — number of personas (3-8)
-- `--rounds N` — debate rounds (1-3)
-- `--adversarial` — use red team personas
-- `--budget <N>` — max total findings across all personas (default: 40)
-- `--fail-on <severity>` — CI/CD gate
-- `--incremental` — reuse existing knowledge files, update only changed files
-- `--goal <text>` or `Goal:` — focus area for analysis
-- `Iterations:` or `--iterations N` — integer for bounded mode (CRITICAL: run exactly N iterations then stop)
+- `--scope <glob>` 或 `Scope:` —— 要分析的文件 glob
+- `--chain <targets>` 或 `Chain:` —— 逗号分隔：debug,security,fix,ship,scenario
+- `--depth <level>` 或 `Depth:` —— shallow（3 角色，1 轮）、standard（5,2）、deep（8,3）
+- `--personas N` —— 角色数量（3-8）
+- `--rounds N` —— 辩论轮数（1-3）
+- `--adversarial` —— 使用红队角色
+- `--budget <N>` —— 所有角色的最大发现总数（默认：40）
+- `--fail-on <severity>` —— CI/CD 门控
+- `--incremental` —— 复用现有知识文件，仅更新变更文件
+- `--goal <text>` 或 `Goal:` —— 分析重点
+- `Iterations:` 或 `--iterations N` —— 有界模式整数（重要：恰好运行 N 次迭代后停止）
 
-If `Iterations: N` or `--iterations N` is found, set `max_iterations = N`. Track `current_iteration` starting at 0. After iteration N, print final summary and STOP.
+若找到 `Iterations: N` 或 `--iterations N`，设置 `max_iterations = N`，从 0 开始追踪 `current_iteration`，到达迭代 N 后打印最终摘要并停止。
 
-All remaining text not matching flags is the goal/focus description.
+所有不匹配标志的剩余文本即为目标/重点描述。
 
-## Execution
+## 执行
 
-1. Read the predict workflow: `.claude/skills/autoresearch/references/predict-workflow.md`
-2. If scope or goal is missing — use `AskUserQuestion` with batched questions per predict-workflow.md
-3. Execute the 8-phase predict workflow
-4. If bounded: after each iteration, check `current_iteration < max_iterations`. If not, STOP and print summary.
-5. If `--chain` is set, hand off to each chained command sequentially
+1. 读取预测工作流：`.claude/skills/autoresearch/references/predict-workflow.md`
+2. 若缺少 scope 或 goal —— 按 predict-workflow.md 使用 `AskUserQuestion` 批量提问
+3. 执行 8 阶段预测工作流
+4. 若有界：每次迭代后检查 `current_iteration < max_iterations`，若不满足则停止并打印摘要。
+5. 若设置了 `--chain`，依次移交给每个链接命令
 
-Stream all output live — never run in background.
+实时流式输出所有内容 —— 不要在后台运行。

@@ -1,117 +1,117 @@
-# /autoresearch:scenario — The Scenario Explorer
+# /autoresearch:scenario — 场景探索器
 
-Autonomous scenario exploration engine. Takes a seed scenario and systematically generates situations across 12 dimensions — discovering edge cases, failure modes, security threats, and user journey variations that manual analysis consistently misses. Whether you're building test suites, planning a feature, modeling threats, or mapping user journeys, `:scenario` transforms a single sentence into a comprehensive situational map, iterating until your specified depth is reached.
-
----
-
-## How It Works
-
-Each iteration follows a fixed pipeline:
-
-```
-Seed analysis → Decompose into 12 dimensions → Generate ONE situation per iteration
-     → Classify (dimension + severity) → Expand with context → Log → Repeat
-```
-
-1. **Seed analysis** — Parse your scenario for actors, actions, systems, and constraints
-2. **Dimension selection** — Pick the least-explored dimension for this iteration (balanced coverage)
-3. **Situation generation** — Generate one concrete situation within that dimension
-4. **Classification** — Tag with dimension, severity (low/medium/high/critical), and domain priority
-5. **Expansion** — Add preconditions, expected outcome, failure signals, and mitigation notes
-6. **Log** — Append to `scenario-results.md` with full metadata
-7. **Repeat** — Continue until `Iterations` count is reached
-
-This one-at-a-time approach ensures comprehensive coverage across all dimensions rather than clustering around the most obvious cases.
+自主场景探索引擎。接收一个种子场景，沿 12 个维度系统性地生成各类情境——发现人工分析持续遗漏的边缘案例、失败模式、安全威胁和用户旅程变体。无论是构建测试套件、规划功能、建模威胁还是绘制用户旅程，`:scenario` 都能将一句话转化为全面的情境地图，并迭代直至达到你指定的深度。
 
 ---
 
-## The 12 Exploration Dimensions
+## 工作原理
 
-| # | Dimension | What It Explores |
+每次迭代遵循固定流水线：
+
+```
+种子分析 → 分解为 12 个维度 → 每次迭代生成一个情境
+     → 分类（维度 + 严重性）→ 展开上下文 → 记录 → 重复
+```
+
+1. **种子分析** — 解析你的场景，提取参与者、动作、系统和约束
+2. **维度选择** — 为本次迭代选择探索最少的维度（均衡覆盖）
+3. **情境生成** — 在该维度内生成一个具体情境
+4. **分类** — 标记维度、严重性（low/medium/high/critical）和领域优先级
+5. **展开** — 添加前置条件、预期结果、失败信号和缓解说明
+6. **记录** — 附带完整元数据追加至 `scenario-results.md`
+7. **重复** — 持续至达到 `Iterations` 数量
+
+这种逐一生成的方式确保在所有维度上实现全面覆盖，而不是聚集在最显而易见的案例周围。
+
+---
+
+## 12 个探索维度
+
+| # | 维度 | 探索内容 |
 |---|-----------|-----------------|
-| 1 | **Happy path** | Normal, successful flows with expected inputs and conditions |
-| 2 | **Error** | Expected failure modes — network timeout, validation failure, 404 |
-| 3 | **Edge case** | Boundary conditions: empty input, max values, zero quantities, exact limits |
-| 4 | **Abuse** | Malicious or unintended usage — injection, spoofing, replay attacks, scraping |
-| 5 | **Scale** | High volume and large data — 10k concurrent users, 5GB file uploads, DB at capacity |
-| 6 | **Concurrent** | Race conditions, parallel access, optimistic locking failures, double-submit |
-| 7 | **Temporal** | Timing and scheduling — token expiry mid-flow, DST transitions, retry after delay |
-| 8 | **Data variation** | Different formats, encodings, locales, character sets, null values, type coercion |
-| 9 | **Permission** | Access control and roles — unauthorized access, privilege escalation, scope mismatch |
-| 10 | **Integration** | Third-party interactions — payment gateway timeout, OAuth provider down, webhook failure |
-| 11 | **Recovery** | Crash recovery, retry logic, idempotency, partial failure rollback |
-| 12 | **State transition** | State machine edge cases — invalid transitions, re-entry, concurrent state changes |
+| 1 | **Happy path** | 正常、成功的流程，使用预期输入和条件 |
+| 2 | **Error** | 预期的失败模式——网络超时、验证失败、404 |
+| 3 | **Edge case** | 边界条件：空输入、最大值、零数量、精确限制 |
+| 4 | **Abuse** | 恶意或非预期使用——注入、欺骗、重放攻击、爬取 |
+| 5 | **Scale** | 高并发与大数据——10k 并发用户、5GB 文件上传、数据库满载 |
+| 6 | **Concurrent** | 竞态条件、并行访问、乐观锁失败、重复提交 |
+| 7 | **Temporal** | 时序与调度——流程进行中 token 过期、夏令时切换、延迟后重试 |
+| 8 | **Data variation** | 不同格式、编码、语言、字符集、null 值、类型强制转换 |
+| 9 | **Permission** | 访问控制与角色——未授权访问、权限提升、scope 不匹配 |
+| 10 | **Integration** | 第三方交互——支付网关超时、OAuth 提供商宕机、webhook 失败 |
+| 11 | **Recovery** | 崩溃恢复、重试逻辑、幂等性、部分失败回滚 |
+| 12 | **State transition** | 状态机边缘案例——无效转换、重新进入、并发状态变更 |
 
-Dimensions are sampled in a balanced rotation. If you use `--focus`, that dimension family gets weighted sampling (60/40 split against remaining dimensions).
+维度采用均衡轮转采样。若使用 `--focus`，该维度族获得加权采样（与其余维度 60/40 分配）。
 
 ---
 
-## 5 Supported Domains
+## 5 个支持领域
 
-Each domain adjusts the dimension priority weighting and output vocabulary:
+每个领域调整维度优先级权重和输出词汇：
 
-| Domain | Tailored Priorities |
+| 领域 | 定制优先级 |
 |--------|-------------------|
-| `software` | Edge case, concurrent, integration, error, recovery — test-oriented language |
-| `product` | Happy path, data variation, permission, temporal — user-story language |
-| `business` | Happy path, error, scale, temporal, permission — process and stakeholder language |
-| `security` | Abuse, permission, integration, temporal, state transition — threat-model language |
-| `marketing` | Happy path, data variation, error, scale — audience segment and channel language |
+| `software` | Edge case、concurrent、integration、error、recovery——面向测试的语言 |
+| `product` | Happy path、data variation、permission、temporal——用户故事语言 |
+| `business` | Happy path、error、scale、temporal、permission——流程和利益相关者语言 |
+| `security` | Abuse、permission、integration、temporal、state transition——威胁建模语言 |
+| `marketing` | Happy path、data variation、error、scale——受众细分和渠道语言 |
 
-If no domain is given, `:scenario` infers from context (code files → software, personas → product, process nouns → business).
+若未指定领域，`:scenario` 从上下文推断（代码文件 → software，用户画像 → product，流程名词 → business）。
 
 ---
 
-## All Flags
+## 所有标志
 
-| Flag | Purpose |
+| 标志 | 用途 |
 |------|---------|
-| `--domain <type>` | software, product, business, security, marketing |
-| `--depth <level>` | shallow (10 iterations), standard (25), deep (50+) |
-| `--scope <glob>` | Limit scenario generation to specific files or features |
-| `--format <type>` | use-cases, user-stories, test-scenarios, threat-scenarios |
-| `--focus <area>` | edge-cases, failures, security, scale — weight sampling toward this family |
+| `--domain <type>` | software、product、business、security、marketing |
+| `--depth <level>` | shallow（10 次迭代）、standard（25 次）、deep（50+） |
+| `--scope <glob>` | 将场景生成限定于特定文件或功能 |
+| `--format <type>` | use-cases、user-stories、test-scenarios、threat-scenarios |
+| `--focus <area>` | edge-cases、failures、security、scale——向此族加权采样 |
 
 ---
 
-## Depth Presets
+## 深度预设
 
-| Preset | Iterations | Dimensions Covered | Best For |
+| 预设 | 迭代次数 | 覆盖维度 | 最适用于 |
 |--------|-----------|-------------------|----------|
-| `shallow` | 10 | ~5-6 dimensions | Quick scan before a PR, time-boxed review |
-| `standard` | 25 | All 12 dimensions | Most features and APIs (recommended default) |
-| `deep` | 50+ | All 12 dimensions, multiple passes | Critical paths, security audits, launch prep |
+| `shallow` | 10 | 约 5–6 个维度 | PR 前快速扫描、有时限的评审 |
+| `standard` | 25 | 全部 12 个维度 | 大多数功能和 API（推荐默认） |
+| `deep` | 50+ | 全部 12 个维度，多轮次 | 关键路径、安全审计、发布准备 |
 
-For `deep`, set `Iterations: 50` or higher explicitly. Claude will continue until the count is reached.
+对于 `deep`，明确设置 `Iterations: 50` 或更高。Claude 将持续运行直至达到数量。
 
 ---
 
-## Output Formats
+## 输出格式
 
-| Format | Output Structure | Best For |
+| 格式 | 输出结构 | 最适用于 |
 |--------|----------------|---------|
-| `use-cases` | Actor + action + outcome + variations | Feature design, product planning |
-| `user-stories` | "As a [user], I want... so that..." + acceptance criteria | Agile backlogs, sprint planning |
-| `test-scenarios` | Preconditions + steps + expected result + pass/fail signal | QA, automated test writing |
-| `threat-scenarios` | Threat actor + attack vector + impact + mitigations | Security audits, threat modeling |
+| `use-cases` | 参与者 + 动作 + 结果 + 变体 | 功能设计、产品规划 |
+| `user-stories` | "作为 [用户]，我想要…以便…" + 验收标准 | 敏捷待办列表、Sprint 规划 |
+| `test-scenarios` | 前置条件 + 步骤 + 预期结果 + 通过/失败信号 | QA、自动化测试编写 |
+| `threat-scenarios` | 威胁参与者 + 攻击向量 + 影响 + 缓解措施 | 安全审计、威胁建模 |
 
-Default format is `use-cases` when unspecified.
+未指定时默认格式为 `use-cases`。
 
 ---
 
-## Examples
+## 示例
 
-### 1. Interactive (no args)
+### 1. 交互式（无参数）
 
 ```
 /autoresearch:scenario
 ```
 
-Claude asks 4-8 adaptive questions — scenario description, domain, depth, focus area, output format. Minimum input needed: just run the command and answer the prompts.
+Claude 提出 4–8 个自适应问题——场景描述、领域、深度、关注点、输出格式。最少输入：直接运行命令并回答提示即可。
 
 ---
 
-### 2. Full checkout scenario (software domain)
+### 2. 完整结账场景（software 领域）
 
 ```
 /autoresearch:scenario
@@ -121,22 +121,22 @@ Depth: standard
 Iterations: 25
 ```
 
-Generates 25 situations across all 12 dimensions. Covers: successful split-payment, card decline mid-flow, race condition on inventory decrement, concurrent checkout with same cart, payment gateway timeout, idempotency on retry, and more.
+跨全部 12 个维度生成 25 个情境。涵盖：成功的分割付款、流程中卡被拒、库存减量上的竞态条件、同一购物车的并发结账、支付网关超时、重试时的幂等性等。
 
 ---
 
-### 3. Quick edge case scan
+### 3. 快速边缘案例扫描
 
 ```
 /autoresearch:scenario --depth shallow --focus edge-cases
 Scenario: File upload feature
 ```
 
-10 iterations, weighted toward edge cases: zero-byte files, filenames with unicode, files exactly at size limit, duplicate uploads, interrupted uploads, unsupported MIME types disguised as allowed types.
+10 次迭代，加权侧重边缘案例：零字节文件、含 unicode 的文件名、恰好在大小限制处的文件、重复上传、中断的上传、伪装成允许类型的不支持 MIME 类型。
 
 ---
 
-### 4. Security-focused OAuth scenario
+### 4. 安全聚焦的 OAuth 场景
 
 ```
 /autoresearch:scenario --domain security
@@ -144,11 +144,11 @@ Scenario: OAuth2 login flow with third-party providers
 Iterations: 30
 ```
 
-Weights abuse, permission, and temporal dimensions. Surfaces: CSRF on callback, state parameter tampering, token replay after logout, provider down during redirect, expired authorization code reuse, scope elevation via provider misconfiguration.
+加权 abuse、permission 和 temporal 维度。发现：回调上的 CSRF、state 参数篡改、登出后的 token 重放、重定向过程中提供商宕机、过期授权码重用、通过提供商配置错误进行 scope 提升。
 
 ---
 
-### 5. Generate test scenarios for an API
+### 5. 为 API 生成测试场景
 
 ```
 /autoresearch:scenario --format test-scenarios --domain software
@@ -156,22 +156,22 @@ Scenario: REST API pagination with filtering and sorting
 Iterations: 20
 ```
 
-Each iteration outputs: preconditions, request parameters, expected response shape, expected status code, and a pass/fail signal. Ready to paste into a test file or hand to an engineer.
+每次迭代输出：前置条件、请求参数、预期响应结构、预期状态码和通过/失败信号。可直接粘贴到测试文件或交给工程师。
 
 ---
 
-### 6. API pagination edge cases
+### 6. API 分页边缘案例
 
 ```
 /autoresearch:scenario --depth shallow --focus edge-cases --format test-scenarios
 Scenario: Paginated list endpoint with cursor-based navigation
 ```
 
-Focuses on boundary conditions: cursor pointing to deleted record, page size of 0, page size exceeding max, filtering that returns empty page mid-cursor chain, sort order flip between pages.
+聚焦边界条件：cursor 指向已删除记录、page size 为 0、page size 超过最大值、过滤器在 cursor 链中途返回空页、页面间排序顺序翻转。
 
 ---
 
-### 7. File upload edge cases
+### 7. 文件上传边缘案例
 
 ```
 /autoresearch:scenario --depth deep --focus edge-cases
@@ -179,11 +179,11 @@ Scenario: User uploads profile picture via drag-and-drop
 Iterations: 40
 ```
 
-Deep scan surfaces: SVG with embedded `<script>`, EXIF metadata with PII, file that passes MIME check but fails content inspection, upload interrupted at 99%, browser tab closed mid-upload, duplicate upload with same hash, concurrent uploads from two sessions.
+深度扫描发现：内嵌 `<script>` 的 SVG、含 PII 的 EXIF 元数据、通过 MIME 检查但内容检测失败的文件、上传在 99% 时中断、上传中途关闭浏览器标签页、相同哈希的重复上传、两个会话的并发上传。
 
 ---
 
-### 8. Payment processing scenarios
+### 8. 支付处理场景
 
 ```
 /autoresearch:scenario --domain software --depth deep --format test-scenarios
@@ -191,11 +191,11 @@ Scenario: User processes a refund for a partially-shipped order
 Iterations: 35
 ```
 
-Covers: full refund, partial refund, refund after chargeback, refund to expired card, concurrent refund requests for the same order, refund when original payment was split across methods, idempotency on duplicate refund API call.
+涵盖：全额退款、部分退款、拒付后退款、退款到已过期卡、同一订单的并发退款请求、原始付款跨方式分割时的退款、重复退款 API 调用的幂等性。
 
 ---
 
-### 9. Enterprise procurement (business domain)
+### 9. 企业采购（business 领域）
 
 ```
 /autoresearch:scenario --domain business --depth deep
@@ -203,11 +203,11 @@ Scenario: Employee submits expense report for multi-currency travel
 Iterations: 30
 ```
 
-Business-language output covering: approver on leave, currency conversion on submission vs reimbursement date, expense exceeding policy limit by $0.01, duplicate submission from mobile and desktop, partial approval, rejection after partial payment processed.
+商业语言输出，涵盖：审批人休假、提交时与报销日期的汇率转换差异、费用超出政策限额 $0.01、从移动端和桌面端重复提交、部分批准、部分付款处理后被拒。
 
 ---
 
-### 10. Content marketing scenarios
+### 10. 内容营销场景
 
 ```
 /autoresearch:scenario --domain marketing --format use-cases
@@ -215,11 +215,11 @@ Scenario: Newsletter signup with lead magnet delivery
 Iterations: 20
 ```
 
-Covers: double opt-in flow, existing subscriber re-subscribing, disposable email address, invalid email format passing client validation, email delivery failure, lead magnet link expired before open, subscriber from sanctioned country.
+涵盖：双重确认流程、已有订阅者重新订阅、一次性邮件地址、通过客户端验证的无效邮件格式、邮件投递失败、打开前 lead magnet 链接已过期、来自受制裁国家的订阅者。
 
 ---
 
-### 11. Hiring process scenarios
+### 11. 招聘流程场景
 
 ```
 /autoresearch:scenario --domain business --depth standard
@@ -227,11 +227,11 @@ Scenario: Candidate moves through multi-stage interview pipeline
 Iterations: 25
 ```
 
-Covers: candidate applying to two roles simultaneously, interviewer conflict of interest, offer letter sent before background check completes, candidate rejecting offer after verbal acceptance, duplicate candidate profiles merged mid-process.
+涵盖：候选人同时申请两个职位、面试官存在利益冲突、背景调查完成前发出 offer letter、候选人口头接受后拒绝 offer、流程中合并重复候选人档案。
 
 ---
 
-### 12. Web scraper edge cases
+### 12. 网络爬虫边缘案例
 
 ```
 /autoresearch:scenario --depth deep --focus edge-cases --domain software
@@ -239,45 +239,45 @@ Scenario: Scraper collects product listings from e-commerce site
 Iterations: 40
 ```
 
-Covers: JavaScript-rendered content, infinite scroll pagination, session cookie expiry mid-crawl, rate limiting with exponential backoff, HTML structure change between pages, product listing with missing price field, redirect chain exceeding max depth, duplicate URL with different query strings.
+涵盖：JavaScript 渲染内容、无限滚动分页、爬取过程中 session cookie 过期、带指数退避的限速、页面间 HTML 结构变化、缺少价格字段的商品列表、超过最大深度的重定向链、含不同查询字符串的重复 URL。
 
 ---
 
-## Adaptive Setup
+## 自适应设置
 
-When you run `:scenario` without full context, Claude generates 4-8 questions tailored to what you provided:
+当你运行 `:scenario` 但未提供完整上下文时，Claude 生成 4–8 个针对你所提供内容定制的问题：
 
-**If you give nothing:**
-1. What is the scenario you want to explore?
-2. What domain best fits? (software / product / business / security / marketing)
-3. What depth? (shallow = quick scan, standard = thorough, deep = exhaustive)
-4. What output format? (use-cases / user-stories / test-scenarios / threat-scenarios)
+**若你什么都不提供：**
+1. 你想探索什么场景？
+2. 最适合的领域是什么？（software / product / business / security / marketing）
+3. 深度如何？（shallow = 快速扫描，standard = 彻底，deep = 穷尽）
+4. 输出格式是什么？（use-cases / user-stories / test-scenarios / threat-scenarios）
 
-**If you give a scenario but no domain:**
-Claude infers from keywords, then asks to confirm and requests depth + format.
+**若你提供了场景但未指定领域：**
+Claude 从关键词推断，然后请求确认并询问深度 + 格式。
 
-**If you give domain + scenario:**
-Claude asks depth, format, and whether to focus on a specific dimension family.
+**若你提供了领域 + 场景：**
+Claude 询问深度、格式，以及是否聚焦于特定维度族。
 
-**If you give everything:**
-Claude starts immediately — no questions asked.
+**若你提供了所有信息：**
+Claude 立即开始——不提任何问题。
 
-The question set is generated fresh each time, not from a fixed template. Questions adapt based on what's ambiguous in your context.
+问题集每次都全新生成，而非来自固定模板。问题会根据你的上下文中的模糊之处进行自适应。
 
 ---
 
-## Chain Patterns
+## 链接模式
 
 ### scenario → debug
-Discover what could go wrong, then hunt the bugs:
+发现可能出错的地方，然后追踪 bug：
 
 ```bash
-# Step 1: Generate edge case map
+# 第 1 步：生成边缘案例地图
 /autoresearch:scenario --domain software --focus edge-cases
 Scenario: User resets password with expired token
 Iterations: 15
 
-# Step 2: Hunt bugs in discovered risk areas
+# 第 2 步：在发现的风险区域追踪 bug
 /autoresearch:debug --scope src/auth/**
 Symptom: edge cases from scenario exploration
 ```
@@ -285,19 +285,19 @@ Symptom: edge cases from scenario exploration
 ---
 
 ### scenario → debug → fix
-Full discovery-to-repair pipeline:
+完整的发现到修复流水线：
 
 ```bash
-# Step 1: Discover scenarios
+# 第 1 步：发现场景
 /autoresearch:scenario --domain software
 Scenario: User uploads files through drag-and-drop interface
 Iterations: 25
 
-# Step 2: Hunt bugs in risk areas
+# 第 2 步：在风险区域追踪 bug
 /autoresearch:debug --scope src/uploads/**
 Iterations: 15
 
-# Step 3: Fix what was found
+# 第 3 步：修复发现的问题
 /autoresearch:fix --from-debug
 Guard: npm test
 Iterations: 20
@@ -306,15 +306,15 @@ Iterations: 20
 ---
 
 ### scenario → security
-From user scenarios to threat model:
+从用户场景到威胁模型：
 
 ```bash
-# Step 1: Map user scenarios
+# 第 1 步：绘制用户场景
 /autoresearch:scenario --domain software --format use-cases
 Scenario: Admin user manages team permissions
 Iterations: 20
 
-# Step 2: Security audit on the same scope
+# 第 2 步：对同一范围进行安全审计
 /autoresearch:security --diff
 Scope: src/admin/**, src/permissions/**
 ```
@@ -322,7 +322,7 @@ Scope: src/admin/**, src/permissions/**
 ---
 
 ### predict → scenario
-Multi-persona prediction feeds scenario exploration:
+多角色预测馈入场景探索：
 
 ```bash
 /autoresearch:predict --chain scenario,debug,fix
@@ -330,12 +330,12 @@ Scope: src/checkout/**
 Goal: Ensure checkout handles all edge cases before launch
 ```
 
-Predict identifies high-risk areas → scenario generates 25 situations per risk area → debug hunts bugs → fix repairs with cascade awareness.
+predict 识别高风险区域 → scenario 为每个风险区域生成 25 个情境 → debug 追踪 bug → fix 带级联感知地修复。
 
 ---
 
 ### scenario → ship
-Generate test scenarios, verify coverage, then ship:
+生成测试场景，验证覆盖率，然后发布：
 
 ```bash
 /autoresearch:scenario --format test-scenarios --domain software --iterations 20
@@ -344,9 +344,9 @@ Generate test scenarios, verify coverage, then ship:
 
 ---
 
-## Output Structure
+## 输出结构
 
-Each iteration appends a block to `scenario-results.md`:
+每次迭代向 `scenario-results.md` 追加一个块：
 
 ```markdown
 ## Scenario #12 — Concurrent checkout race condition
@@ -373,23 +373,23 @@ Two orders created for the same inventory unit; oversell occurs.
 - Front-end disable of submit button post-click
 ```
 
-A summary table at the top of `scenario-results.md` is updated each iteration with dimension coverage counts.
+`scenario-results.md` 顶部的摘要表在每次迭代后更新维度覆盖计数。
 
 ---
 
-## Tips
+## 技巧
 
-**Start shallow, go deep on what matters.** Run `--depth shallow` first to get a coverage map, then re-run `--depth deep --focus` on the dimensions with the highest severity findings.
+**先浅后深，聚焦要紧之处。** 先运行 `--depth shallow` 获取覆盖地图，再针对严重性最高的维度重新运行 `--depth deep --focus`。
 
-**Combine `--format test-scenarios` with `--scope`.** Scoping to specific files produces scenarios directly relevant to that code's contracts and constraints, making the output immediately actionable for test writing.
+**将 `--format test-scenarios` 与 `--scope` 结合使用。** 将范围限定于特定文件可生成直接与该代码契约和约束相关的场景，使输出对测试编写立即可行。
 
-**Use `--domain security` for anything with auth, money, or PII.** The abuse and permission dimensions are weighted higher, and the output language maps directly to threat-model vocabulary your security team recognizes.
+**对涉及身份验证、金钱或 PII 的任何内容使用 `--domain security`。** abuse 和 permission 维度权重更高，输出语言直接映射到你的安全团队能识别的威胁建模词汇。
 
-**For business process scenarios**, give Claude one representative happy-path walkthrough in the scenario description. The richer the seed, the more specific the edge cases generated.
+**对于业务流程场景**，在场景描述中给 Claude 一个有代表性的正常路径演练。种子越丰富，生成的边缘案例越具体。
 
-**Scenario output feeds naturally into debug.** After a `:scenario` run, copy the highest-severity situations into the `Symptom:` field of `/autoresearch:debug` to prioritize bug-hunting exactly where the risk is.
+**场景输出自然馈入 debug。** `:scenario` 运行后，将严重性最高的情境复制到 `/autoresearch:debug` 的 `Symptom:` 字段中，精确在风险所在之处优先进行 bug 追踪。
 
-**`--scope` is not filtering — it's focusing.** When you set `--scope src/payments/**`, Claude reads those files to ground scenario generation in the actual implementation constraints, producing situations that could realistically occur in your specific codebase rather than generic ones.
+**`--scope` 不是过滤——而是聚焦。** 当你设置 `--scope src/payments/**` 时，Claude 读取这些文件，将场景生成扎根于实际实现约束，生成在你的特定代码库中现实可能发生的情境，而非通用情境。
 
 ---
 

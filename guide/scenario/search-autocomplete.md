@@ -1,10 +1,10 @@
-# Scenario: Search Autocomplete
+# 场景：搜索自动补全
 
-> Explore failure modes in search autocomplete and suggestions: ranking algorithms, typo tolerance, personalization, abuse prevention, and performance under load.
+> 探索搜索自动补全和建议中的失败模式：排名算法、拼写容错、个性化、防滥用以及高负载下的性能。
 
 ---
 
-## The Command
+## 命令
 
 ```
 /autoresearch:scenario --domain software --depth standard --focus edge-cases
@@ -14,163 +14,163 @@ Iterations: 25
 
 ---
 
-## What This Explores
+## 探索内容
 
-Search autocomplete is deceptively simple — show suggestions as the user types. But under the surface: ranking must balance relevance, popularity, and personalization; typo tolerance must handle multiple languages; suggestions must update in <100ms; and the system must resist manipulation by adversarial actors trying to inject suggestions.
+搜索自动补全表面上很简单——在用户输入时显示建议。但在表面之下：排名必须平衡相关性、流行度和个性化；拼写容错必须处理多种语言；建议必须在 <100 毫秒内更新；系统必须抵御试图注入建议的对抗性行为者。
 
-**Key dimensions weighted:**
-- **Edge case** — empty query, single character, emoji-only, extremely long query, special characters
-- **Scale** — 10,000 queries/second, suggestion index update latency, cold cache performance
-- **Data variation** — multilingual queries, mixed-script input, RTL languages, CJK characters
-- **Abuse** — suggestion bombing, SEO manipulation, offensive suggestion injection
-- **Temporal** — trending queries spike, seasonal suggestions, stale popular suggestions
-
----
-
-## Example Situations Generated
-
-### Situation #1 — Typo in the first character defeats prefix matching
-**Dimension:** Edge case | **Severity:** High
-
-**Preconditions:**
-- User wants to search for "restaurant"
-- Autocomplete uses prefix-based trie matching
-
-**Situation:**
-User types "restaruant" (typo: 'r' and 'u' swapped). Prefix matching fails because "restar..." doesn't match any suggestion prefix. User sees zero suggestions despite "restaurant" being the #1 query.
-
-**Expected Outcome:**
-Fuzzy matching kicks in after 3+ characters with no exact prefix match. Suggestions show: "restaurant" (did you mean?), "restaurant near me", "restaurant reservations". Edit distance ≤ 2 considered.
-
-**Failure Signal:**
-Empty suggestion dropdown for a common query. User manually corrects the typo or abandons the search. Autocomplete provides zero value for typo-prone queries.
-
-**Mitigations:**
-- Hybrid matching: prefix match first, fallback to edit-distance matching (Levenshtein ≤ 2)
-- Phonetic matching (Soundex/Metaphone) for queries that sound right but are spelled wrong
-- n-gram index alongside prefix trie for substring matching
+**关键维度权重：**
+- **Edge case（边缘案例）** — 空查询、单个字符、纯表情、超长查询、特殊字符
+- **Scale（规模）** — 每秒 10,000 次查询、建议索引更新延迟、冷缓存性能
+- **Data variation（数据变体）** — 多语言查询、混合字符集输入、RTL 语言、CJK 字符
+- **Abuse（滥用）** — 建议轰炸、SEO 操纵、攻击性建议注入
+- **Temporal（时序）** — 热门查询激增、季节性建议、过时的热门建议
 
 ---
 
-### Situation #2 — Offensive suggestion from trending query injection
-**Dimension:** Abuse | **Severity:** Critical
+## 生成的示例情景
 
-**Preconditions:**
-- Autocomplete suggestions are partially derived from trending search volume
-- A coordinated group submits 50,000 searches for an offensive phrase within 1 hour
+### 情景 #1 — 第一个字符拼写错误导致前缀匹配失败
+**维度：** Edge case | **严重程度：** High
 
-**Situation:**
-The offensive phrase enters the "trending" suggestion pool. Users typing the first 3 characters of a common word see the offensive phrase as the top autocomplete suggestion. Screenshots go viral on social media.
+**前提条件：**
+- 用户想搜索"restaurant"
+- 自动补全使用基于前缀的字典树匹配
 
-**Expected Outcome:**
-Trending suggestions pass through a blocklist filter before entering the suggestion index. Sudden volume spikes trigger anomaly detection: "Query 'xyz' volume spiked 10,000% in 1 hour — held for review."
+**情景：**
+用户输入"restaruant"（错误：'r' 和 'u' 互换）。前缀匹配失败，因为"restar..."不匹配任何建议前缀。用户看到零建议，尽管"restaurant"是第一大查询。
 
-**Failure Signal:**
-Offensive suggestion displayed to millions of users before manual review catches it. PR crisis. App store review complaints.
+**预期结果：**
+超过 3 个字符无精确前缀匹配时，模糊匹配介入。建议显示："restaurant"（您是否要找？）、"restaurant near me"、"restaurant reservations"。考虑编辑距离 ≤ 2。
 
-**Mitigations:**
-- Blocklist filter on all suggestions before display (profanity, hate speech, slurs)
-- Anomaly detection on suggestion volume: sudden spikes require human approval before surfacing
-- New/unseen suggestions have a quarantine period (12h) before they can appear in autocomplete
-- Separate "editorial" vs "organic" suggestion tracks with different trust levels
+**失败信号：**
+常见查询的建议下拉框为空。用户手动更正拼写错误或放弃搜索。自动补全对拼写错误的查询毫无价值。
 
----
-
-### Situation #3 — CJK (Chinese/Japanese/Korean) input with IME composition
-**Dimension:** Data variation | **Severity:** Medium
-
-**Preconditions:**
-- User is typing in Japanese using an IME (Input Method Editor)
-- IME has a composition state where characters are underlined/highlighted before being committed
-
-**Situation:**
-Autocomplete fires on every keystroke. During IME composition, the input field contains incomplete kana that will become kanji on commit. Autocomplete searches for the incomplete kana, returning irrelevant suggestions. When the user commits the kanji, autocomplete fires again with the correct query.
-
-**Expected Outcome:**
-Autocomplete detects IME composition state and suppresses suggestions until composition is committed. Suggestions only fire on `compositionend` event, not on intermediate `input` events.
-
-**Failure Signal:**
-Suggestion dropdown flickers rapidly during IME composition, showing irrelevant results. Dropdown may cover the IME candidate list, making character selection difficult.
-
-**Mitigations:**
-- Listen for `compositionstart`/`compositionend` events — suppress autocomplete during composition
-- Debounce autocomplete with longer delay (300ms) for CJK locales
-- If composition is detected, show a subtle "typing..." indicator instead of suggestions
+**缓解措施：**
+- 混合匹配：先进行前缀匹配，回退到编辑距离匹配（Levenshtein ≤ 2）
+- 拼音匹配（Soundex/Metaphone）用于发音正确但拼写错误的查询
+- 前缀字典树旁的 n-gram 索引用于子字符串匹配
 
 ---
 
-### Situation #4 — Personalized suggestions leak private search history
-**Dimension:** Permission | **Severity:** Critical
+### 情景 #2 — 热门查询注入的攻击性建议
+**维度：** Abuse | **严重程度：** Critical
 
-**Preconditions:**
-- Autocomplete personalizes suggestions based on user's search history
-- User searches on a shared/public computer (library, kiosk)
+**前提条件：**
+- 自动补全建议部分来自热门搜索量
+- 有组织的群体在 1 小时内提交了 50,000 次攻击性短语搜索
 
-**Situation:**
-Next user starts typing "h" and sees personalized suggestions from the previous user: "how to file for divorce", "hepatitis symptoms", "help for depression". Private search history is exposed.
+**情景：**
+攻击性短语进入"热门"建议池。用户输入某个常见词的前 3 个字符，看到攻击性短语作为顶部自动补全建议。截图在社交媒体上病毒传播。
 
-**Expected Outcome:**
-Personalized suggestions are tied to authenticated sessions only. Shared/public computers are detected (no persistent auth, incognito mode) and receive only generic popular suggestions. Session cleanup clears personalization data.
+**预期结果：**
+热门建议在进入建议索引前通过黑名单过滤器。突然的数量激增触发异常检测："查询 'xyz' 数量在 1 小时内激增 10,000%——暂停待审核。"
 
-**Failure Signal:**
-Sensitive search history visible to the next user. Privacy violation. Potential legal liability.
+**失败信号：**
+攻击性建议在人工审核发现前向数百万用户显示。公关危机。应用商店评论投诉。
 
-**Mitigations:**
-- Personalization requires authenticated session — anonymous sessions get only generic suggestions
-- "Clear recent searches" prominently accessible in the autocomplete dropdown
-- Session timeout (15 min inactivity) clears personalization cache
-- Incognito/private browsing mode: zero personalization, zero history
-
----
-
-### Situation #5 — Suggestion index stale after catalog update
-**Dimension:** Temporal | **Severity:** Medium
-
-**Preconditions:**
-- E-commerce site with 500,000 products
-- 5,000 new products added overnight (catalog import)
-- Autocomplete suggestion index is rebuilt nightly
-
-**Situation:**
-Marketing sends a newsletter at 9:00 AM promoting the new product line. Customers click through and search for the new products. Autocomplete returns zero suggestions because the index hasn't rebuilt yet (scheduled for 2:00 AM next day).
-
-**Expected Outcome:**
-Suggestion index supports incremental updates. New products are indexed within 15 minutes of catalog import. Or: real-time fallback query against the product database when suggestion index has no match.
-
-**Failure Signal:**
-Customers searching for promoted products see no suggestions. Conversion rate drops. Support tickets: "I can't find the product from the email."
-
-**Mitigations:**
-- Incremental suggestion index updates (triggered by catalog changes, not just nightly rebuild)
-- Real-time fallback: if trie returns zero results, query product database directly with LIKE/trigram matching
-- Pre-warm suggestion index before marketing campaigns launch
+**缓解措施：**
+- 所有建议显示前通过黑名单过滤器（粗口、仇恨言论、侮辱词）
+- 建议数量异常检测：突然激增需要人工审批后才能显示
+- 新/未见过的建议有隔离期（12 小时），然后才能出现在自动补全中
+- 独立的"编辑"与"有机"建议轨道，具有不同的信任级别
 
 ---
 
-### Situation #6 — Query "a]" crashes regex-based suggestion filter
-**Dimension:** Edge case | **Severity:** Medium
+### 情景 #3 — 带 IME 输入法的 CJK（中/日/韩）输入
+**维度：** Data variation | **严重程度：** Medium
 
-**Preconditions:**
-- Suggestion matching uses a regex constructed from user input
-- Input sanitization is incomplete
+**前提条件：**
+- 用户使用 IME（输入法编辑器）用日语输入
+- IME 有一个组合状态，字符在提交前带下划线/高亮显示
 
-**Situation:**
-User types `a]` (or `a[`, `a(`, `a*`). The regex engine throws an "unterminated character class" exception. Autocomplete endpoint returns 500. Client silently fails — no suggestions for any subsequent keystrokes until page reload.
+**情景：**
+自动补全在每次按键时触发。在 IME 组合期间，输入框包含将在提交时变为汉字的不完整假名。自动补全搜索不完整的假名，返回不相关的建议。用户提交汉字时，自动补全再次使用正确查询触发。
 
-**Expected Outcome:**
-User input is escaped before regex construction. `a]` matches literally. No server error. Suggestions for queries starting with "a" are returned normally.
+**预期结果：**
+自动补全检测 IME 组合状态并抑制建议，直到组合完成。建议仅在 `compositionend` 事件上触发，而不是在中间的 `input` 事件上。
 
-**Failure Signal:**
-500 error logged. Autocomplete silently breaks for the user's entire session. If error rate is high enough, monitoring alerts fire.
+**失败信号：**
+IME 组合期间建议下拉框快速闪烁，显示不相关结果。下拉框可能遮挡 IME 候选列表，使字符选择变困难。
 
-**Mitigations:**
-- Escape all regex special characters in user input before constructing patterns
-- Use literal string matching (trie/prefix) instead of regex for autocomplete
-- Client-side: if autocomplete endpoint returns 5xx, retry once, then degrade gracefully (hide dropdown, don't block search)
+**缓解措施：**
+- 监听 `compositionstart`/`compositionend` 事件——组合期间抑制自动补全
+- 对 CJK 语言使用更长的防抖延迟（300ms）
+- 如果检测到组合，显示微妙的"正在输入..."指示器而非建议
 
 ---
 
-## Chain It
+### 情景 #4 — 个性化建议泄漏私人搜索历史
+**维度：** Permission | **严重程度：** Critical
+
+**前提条件：**
+- 自动补全根据用户的搜索历史个性化建议
+- 用户在共享/公共计算机上搜索（图书馆、自助服务终端）
+
+**情景：**
+下一个用户开始输入"h"，看到来自上一个用户的个性化建议："how to file for divorce"、"hepatitis symptoms"、"help for depression"。私人搜索历史被暴露。
+
+**预期结果：**
+个性化建议仅与已认证会话绑定。共享/公共计算机被检测到（无持久认证、无痕模式），只接收通用热门建议。会话清理清除个性化数据。
+
+**失败信号：**
+下一个用户看到敏感搜索历史。隐私侵犯。潜在法律责任。
+
+**缓解措施：**
+- 个性化需要已认证会话——匿名会话只获得通用建议
+- 自动补全下拉框中突出显示"清除最近搜索"
+- 会话超时（15 分钟无活动）清除个性化缓存
+- 无痕/私密浏览模式：零个性化，零历史记录
+
+---
+
+### 情景 #5 — 目录更新后建议索引过时
+**维度：** Temporal | **严重程度：** Medium
+
+**前提条件：**
+- 电商网站有 50 万件产品
+- 隔夜添加了 5,000 件新产品（目录导入）
+- 自动补全建议索引每夜重建
+
+**情景：**
+营销部门在早上 9:00 发送了一封宣传新产品线的通讯。客户点击链接并搜索新产品。自动补全返回零建议，因为索引尚未重建（计划于次日凌晨 2:00）。
+
+**预期结果：**
+建议索引支持增量更新。新产品在目录导入后 15 分钟内被索引。或者：当建议索引无匹配时，实时回退查询产品数据库。
+
+**失败信号：**
+搜索推广产品的客户看不到建议。转化率下降。支持工单："我找不到邮件中的产品。"
+
+**缓解措施：**
+- 增量建议索引更新（由目录变更触发，而非仅夜间重建）
+- 实时回退：字典树返回零结果时，直接用 LIKE/三元组匹配查询产品数据库
+- 营销活动启动前预热建议索引
+
+---
+
+### 情景 #6 — 查询"a]"使基于正则表达式的建议过滤器崩溃
+**维度：** Edge case | **严重程度：** Medium
+
+**前提条件：**
+- 建议匹配使用从用户输入构建的正则表达式
+- 输入清理不完整
+
+**情景：**
+用户输入 `a]`（或 `a[`、`a(`、`a*`）。正则表达式引擎抛出"未终止的字符类"异常。自动补全端点返回 500。客户端静默失败——直到页面重新加载，该用户后续按键都没有建议。
+
+**预期结果：**
+用户输入在正则表达式构建前被转义。`a]` 按字面匹配。没有服务器错误。通常以"a"开头的建议正常返回。
+
+**失败信号：**
+记录到 500 错误。自动补全在用户整个会话中静默中断。如果错误率足够高，监控告警触发。
+
+**缓解措施：**
+- 在构建模式前转义用户输入中的所有正则表达式特殊字符
+- 对自动补全使用字面字符串匹配（字典树/前缀）而非正则表达式
+- 客户端：如果自动补全端点返回 5xx，重试一次，然后优雅降级（隐藏下拉框，不阻塞搜索）
+
+---
+
+## 链式组合
 
 ### scenario → debug
 ```bash
@@ -182,7 +182,7 @@ Iterations: 15
 
 ### scenario → security
 ```bash
-# Audit for injection, suggestion manipulation, and privacy leaks
+# 审计注入、建议操纵和隐私泄漏
 /autoresearch:security
 Scope: src/search/**, src/autocomplete/**
 Focus: Regex injection, suggestion bombing, personalization privacy, XSS in suggestion display
@@ -198,18 +198,18 @@ Goal: Harden autocomplete against edge cases and adversarial manipulation
 
 ---
 
-## Tips
+## 技巧
 
-**Performance IS the feature.** Autocomplete must respond in <100ms. Any scenario that adds latency (fuzzy matching, personalization lookup, real-time fallback) must be evaluated against the latency budget. Run a performance-focused loop after scenarios: `/autoresearch` with metric: "p95 autocomplete latency."
+**性能就是功能本身。** 自动补全必须在 <100 毫秒内响应。任何增加延迟的场景（模糊匹配、个性化查询、实时回退）都必须根据延迟预算进行评估。场景之后运行性能专注循环：`/autoresearch`，指标为"p95 自动补全延迟"。
 
-**Test with real typo patterns, not random mutations.** Common typos follow keyboard adjacency patterns (e.g., 'e' and 'r' are adjacent). Use real typo datasets or keyboard-distance models for realistic fuzzy matching evaluation.
+**使用真实的拼写错误模式，而非随机变体。** 常见拼写错误遵循键盘邻近模式（例如'e'和'r'相邻）。使用真实的拼写错误数据集或键盘距离模型进行真实的模糊匹配评估。
 
-**Multilingual autocomplete is a separate problem.** CJK, Arabic (RTL), and Latin scripts have fundamentally different input methods. Run a dedicated scenario: `/autoresearch:scenario --depth standard --focus data-variation` with `Scenario: Multilingual search autocomplete supporting English, Japanese, Arabic, and Korean input`.
+**多语言自动补全是一个独立问题。** CJK、阿拉伯语（RTL）和拉丁字符集具有根本不同的输入方法。运行专用场景：`/autoresearch:scenario --depth standard --focus data-variation`，场景为 `Multilingual search autocomplete supporting English, Japanese, Arabic, and Korean input`。
 
 ---
 
 <div align="center">
 
-**[Scenario Guides](README.md)** | **[Scenario Command Reference](../autoresearch-scenario.md)** | **[Chains & Combinations](../chains-and-combinations.md)**
+**[场景指南](README.md)** | **[场景命令参考](../autoresearch-scenario.md)** | **[链式组合](../chains-and-combinations.md)**
 
 </div>

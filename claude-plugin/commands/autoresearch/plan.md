@@ -1,18 +1,18 @@
 ---
 name: autoresearch:plan
-description: Interactive wizard to build Scope, Metric, Direction & Verify from a Goal
+description: 交互式向导，从目标构建 Scope、Metric、Direction 和 Verify 配置
 argument-hint: "[goal description]"
 ---
 
-EXECUTE IMMEDIATELY — do not deliberate, do not ask clarifying questions before reading the protocol.
+立即执行 —— 在读取协议之前不要犹豫，不要询问澄清问题。
 
-## Argument Parsing (do this FIRST)
+## 参数解析（最先执行）
 
-Extract the goal from $ARGUMENTS. The user may provide extensive context — treat the entire text as goal context. Look for `Goal:` keyword; if absent, the full $ARGUMENTS text IS the goal.
+从 $ARGUMENTS 中提取目标。用户可能提供大量上下文 —— 将整段文本视为目标上下文。寻找 `Goal:` 关键字；若不存在，则整个 $ARGUMENTS 文本即为目标。
 
-## Execution
+## 执行
 
-1. Read the plan workflow: `.claude/skills/autoresearch/references/plan-workflow.md`
-2. Execute the 7-step planning wizard
+1. 读取规划工作流：`.claude/skills/autoresearch/references/plan-workflow.md`
+2. 执行 7 步规划向导
 
-Stream all output live — never run in background.
+实时流式输出所有内容 —— 不要在后台运行。

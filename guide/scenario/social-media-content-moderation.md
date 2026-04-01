@@ -1,10 +1,10 @@
-# Scenario: Social Media Content Moderation
+# 场景：社交媒体内容审核
 
-> Explore failure modes in automated content detection, human review queues, appeal workflows, false positive handling, and cross-platform enforcement.
+> 探索自动内容检测、人工审核队列、申诉工作流、误报处理和跨平台执行中的失败模式。
 
 ---
 
-## The Command
+## 命令
 
 ```
 /autoresearch:scenario --domain product --depth standard --focus edge-cases
@@ -14,138 +14,138 @@ Iterations: 25
 
 ---
 
-## What This Explores
+## 探索内容
 
-Content moderation is a decision system where every failure mode has public consequences — over-moderate and you censor legitimate speech; under-moderate and harmful content stays visible. The system must handle adversarial inputs, appeal workflows, and scaling across millions of posts while maintaining consistency.
+内容审核是一个每种失败模式都有公众后果的决策系统——过度审核会审查合法言论；审核不足则让有害内容继续可见。系统必须处理对抗性输入、申诉工作流，并在数百万帖子中保持一致性，同时抵御操纵。
 
-**Key dimensions weighted:**
-- **Edge case** — borderline content, satire vs. hate speech, context-dependent meaning
-- **Abuse** — circumvention techniques, coordinated campaigns, adversarial text mutations
-- **Scale** — viral content spreading faster than review queues can process
-- **Permission** — moderator access scope, user appeal rights, escalation authority
-- **State transition** — appeal during re-review, content restored then re-flagged, account suspension mid-appeal
-
----
-
-## Example Situations Generated
-
-### Situation #1 — Satire misclassified as hate speech
-**Dimension:** Edge case | **Severity:** High
-
-**Preconditions:**
-- User posts a satirical article mocking a political position
-- ML classifier detects hate speech keywords out of context
-
-**Situation:**
-Post is auto-removed within 30 seconds. User has 50K followers. Followers see "content removed for violating community guidelines." Screenshots of the removal go viral, creating a PR crisis about censorship.
-
-**Expected Outcome:**
-Borderline content is held for human review instead of auto-removed. If auto-removed, notification includes appeal link with 24h guaranteed response. Content is shadow-limited (reduced distribution) pending review, not fully removed.
-
-**Failure Signal:**
-Legitimate content removed permanently. User cannot appeal for 72+ hours. PR team becomes aware of the issue from external media before internal alerts.
-
-**Mitigations:**
-- Confidence threshold: auto-remove only above 95% confidence, hold for review between 70-95%
-- Context window: classifier considers 3 surrounding posts for tone/intent signals
-- Fast-track appeal queue for verified accounts or posts with high engagement
+**关键维度权重：**
+- **Edge case（边缘案例）** — 边界内容、讽刺与仇恨言论、依赖上下文的含义
+- **Abuse（滥用）** — 绕过技术、协调式活动、对抗性文本变体
+- **Scale（规模）** — 病毒内容传播速度超过审核队列处理速度
+- **Permission（权限）** — 审核员访问范围、用户申诉权利、升级权限
+- **State transition（状态转换）** — 重审期间申诉、内容恢复后再次被标记、申诉期间账户封禁
 
 ---
 
-### Situation #2 — Unicode homoglyph bypass of word filter
-**Dimension:** Abuse | **Severity:** High
+## 生成的示例情景
 
-**Preconditions:**
-- Word filter blocks the term "scam" in promotional posts
-- Platform processes text as raw Unicode
+### 情景 #1 — 讽刺被误分类为仇恨言论
+**维度：** Edge case | **严重程度：** High
 
-**Situation:**
-Malicious user posts "ꜱᴄᴀᴍ" using small capital Unicode characters that visually appear identical to "SCAM" but are different codepoints. Filter doesn't match. Post reaches 100K users before manual report.
+**前提条件：**
+- 用户发布了一篇讽刺某政治立场的文章
+- 机器学习分类器脱离上下文检测到仇恨言论关键词
 
-**Expected Outcome:**
-Text normalization pipeline converts homoglyphs to ASCII equivalents before filter evaluation. "ꜱᴄᴀᴍ" normalizes to "scam" and triggers the filter.
+**情景：**
+帖子在 30 秒内被自动删除。用户有 5 万粉丝。粉丝看到"因违反社区准则而删除的内容。"删除的截图在社交媒体上病毒传播，引发关于审查的公关危机。
 
-**Failure Signal:**
-Bypass technique spreads to other bad actors. Support team receives hundreds of reports for content the filter should have caught.
+**预期结果：**
+边界内容被暂停等待人工审核，而非自动删除。如果自动删除，通知包含 24 小时内保证响应的申诉链接。内容被影子限制（减少分发）待审核，而非完全删除。
 
-**Mitigations:**
-- Unicode normalization (NFKD) + confusable character mapping before text classification
-- Visual rendering comparison (screenshot text, OCR, compare to blocked terms)
-- Behavioral signals: account age < 7 days + promotional language = elevated scrutiny
+**失败信号：**
+合法内容被永久删除。用户 72 小时以上无法申诉。公关团队在内部告警之前通过外部媒体了解到该问题。
 
----
-
-### Situation #3 — Viral harmful content outpacing review queue
-**Dimension:** Scale | **Severity:** Critical
-
-**Preconditions:**
-- A post containing graphic violence is shared
-- It gets 10,000 reshares in 5 minutes
-
-**Situation:**
-Human review queue processes 500 items/hour. By the time the original post is reviewed (45 minutes), it has 50,000 reshares. Each reshare is a separate queue item. The queue backs up to 8 hours.
-
-**Expected Outcome:**
-When original post is actioned, all reshares are automatically actioned (cascade removal). Viral velocity detection triggers priority escalation — posts with >1,000 reshares/hour jump to the front of the queue.
-
-**Failure Signal:**
-Original post removed but 50,000 reshares remain live. Users see "post removed" on the original but can still view reshared copies indefinitely.
-
-**Mitigations:**
-- Cascade action: removing a post propagates to all reshares and embeds
-- Viral velocity detector: automatic escalation for content above spread threshold
-- Content hash matching: identical/near-identical reshares auto-actioned without individual review
+**缓解措施：**
+- 置信度阈值：仅在 95% 以上置信度时自动删除，在 70-95% 之间暂停等待审核
+- 上下文窗口：分类器考虑 3 条周边帖子以获取语气/意图信号
+- 经认证账户或高互动帖子的快速申诉通道
 
 ---
 
-### Situation #4 — Appeal succeeds but content already screenshot and reported to media
-**Dimension:** State transition | **Severity:** Medium
+### 情景 #2 — 通过 Unicode 同形字绕过词过滤器
+**维度：** Abuse | **严重程度：** High
 
-**Preconditions:**
-- Post auto-removed for nudity (it was a medical education image)
-- User files appeal
-- Before appeal is resolved, a journalist screenshots the removal notice
+**前提条件：**
+- 词过滤器在促销帖子中屏蔽术语"scam"
+- 平台将文本处理为原始 Unicode
 
-**Situation:**
-Appeal succeeds after 48 hours — content is restored. But the journalist has already published an article about censorship of medical content. The damage is done.
+**情景：**
+恶意用户发布了使用小型大写 Unicode 字符的"ꜱᴄᴀᴍ"，视觉上看起来与"SCAM"相同，但码点不同。过滤器不匹配。帖子在手动举报前触达 10 万用户。
 
-**Expected Outcome:**
-Medical/educational content has a separate classification path with higher removal threshold. Appeal resolution time for high-visibility cases is <4 hours, not 48.
+**预期结果：**
+文本规范化流水线在过滤器评估前将同形字转换为 ASCII 等价字符。"ꜱᴄᴀᴍ"规范化为"scam"并触发过滤器。
 
-**Failure Signal:**
-Reputational damage from a correct appeal decision that arrived too late. Standard SLA for appeals doesn't account for public visibility.
+**失败信号：**
+绕过技术传播给其他恶意行为者。支持团队收到数百条关于过滤器本应捕获的内容的举报。
 
-**Mitigations:**
-- Priority lanes for appeals on content with high engagement or media attention
-- Domain-specific classifiers: medical, educational, artistic contexts evaluated separately
-- Proactive outreach to appealing users for high-visibility cases
-
----
-
-### Situation #5 — Coordinated reporting to silence a user
-**Dimension:** Abuse | **Severity:** High
-
-**Preconditions:**
-- User posts a controversial but policy-compliant opinion
-- Organized group files 500 reports against the post within 1 hour
-
-**Situation:**
-Volume-based escalation triggers: 500 reports auto-escalate the post to "likely violation." Content is removed pending review. By the time review completes (content found compliant), the user's thread is dead — no engagement recovery.
-
-**Expected Outcome:**
-System detects coordinated reporting patterns (burst of reports from accounts with shared characteristics). Coordinated reports are flagged and downweighted. Content is not auto-actioned based on report volume alone.
-
-**Failure Signal:**
-Policy-compliant content regularly removed via coordinated report abuse. Users learn they can silence opponents by organizing mass reports.
-
-**Mitigations:**
-- Report clustering detection: reports from accounts created in same week, same IP range, or same social graph
-- Reporter reputation score: reports from trusted reporters weighted higher
-- Volume-based escalation requires diverse reporter sources (different graph clusters)
+**缓解措施：**
+- Unicode 规范化（NFKD）+ 易混淆字符映射在文本分类前进行
+- 视觉渲染比较（截图文本、OCR、与屏蔽词比较）
+- 行为信号：账户年龄 < 7 天 + 促销语言 = 提高审查
 
 ---
 
-## Chain It
+### 情景 #3 — 病毒有害内容超过审核队列
+**维度：** Scale | **严重程度：** Critical
+
+**前提条件：**
+- 一篇含有图形暴力的帖子被分享
+- 5 分钟内获得 10,000 次转发
+
+**情景：**
+人工审核队列每小时处理 500 个项目。原帖被审核时（45 分钟后），已有 50,000 次转发。每次转发都是单独的队列项目。队列积压到 8 小时。
+
+**预期结果：**
+当原帖被处理时，所有转发自动被处理（级联删除）。病毒传播速度检测触发优先升级——每小时超过 1,000 次转发的帖子跳到队列前面。
+
+**失败信号：**
+原帖被删除但 50,000 条转发继续存活。用户看到原帖"已删除"，但仍能无限期查看转发的副本。
+
+**缓解措施：**
+- 级联操作：删除帖子会传播到所有转发和嵌入
+- 病毒传播速度检测器：超过传播阈值的内容自动升级
+- 内容哈希匹配：相同/近似相同的转发无需单独审核即可自动处理
+
+---
+
+### 情景 #4 — 申诉成功但内容已被截图并报道给媒体
+**维度：** State transition | **严重程度：** Medium
+
+**前提条件：**
+- 帖子因裸体被自动删除（实际上是医学教育图片）
+- 用户提交申诉
+- 申诉解决前，记者截图了删除通知
+
+**情景：**
+申诉在 48 小时后成功——内容被恢复。但记者已经发表了一篇关于医学内容被审查的文章。损害已经造成。
+
+**预期结果：**
+医学/教育内容有独立的分类路径，删除阈值更高。高知名度案例的申诉解决时间 <4 小时，而非 48 小时。
+
+**失败信号：**
+因申诉决定正确但来得太晚而造成声誉损害。标准 SLA 不考虑公众可见度。
+
+**缓解措施：**
+- 高互动或受媒体关注的内容申诉优先通道
+- 特定领域分类器：医学、教育、艺术上下文单独评估
+- 对高知名度案例的申诉用户主动外联
+
+---
+
+### 情景 #5 — 协调举报以沉默用户
+**维度：** Abuse | **严重程度：** High
+
+**前提条件：**
+- 用户发布了一个有争议但符合政策的观点
+- 有组织的群体在 1 小时内提交了 500 条针对该帖子的举报
+
+**情景：**
+基于数量的升级触发：500 条举报自动将帖子升级为"可能违规"。内容在审核期间被删除。等到审核完成（内容被判定合规），用户的话题已经死了——没有互动恢复。
+
+**预期结果：**
+系统检测协调举报模式（来自具有共同特征账户的突发举报）。协调举报被标记并降低权重。内容不会仅基于举报数量被自动处理。
+
+**失败信号：**
+符合政策的内容通过协调举报滥用定期被删除。用户学会了可以通过组织大规模举报来沉默对手。
+
+**缓解措施：**
+- 举报聚类检测：同一周创建、同一 IP 范围或同一社交图的账户的举报
+- 举报者信誉评分：可信举报者的举报权重更高
+- 基于数量的升级需要多样化的举报来源（不同图聚类）
+
+---
+
+## 链式组合
 
 ### scenario → debug
 ```bash
@@ -157,14 +157,14 @@ Iterations: 15
 
 ### scenario → security
 ```bash
-# Audit for abuse vectors and privilege escalation in moderation tools
+# 审计审核工具中的滥用向量和权限提升
 /autoresearch:security
 Scope: src/moderation/**, src/admin/**
 Focus: Moderator privilege escalation, coordinated abuse, classifier bypass techniques
 Iterations: 15
 ```
 
-### predict → scenario (adversarial)
+### predict → scenario（对抗性）
 ```bash
 /autoresearch:predict --adversarial --chain scenario,debug,fix
 Scope: src/moderation/**
@@ -173,18 +173,18 @@ Goal: Harden content moderation against adversarial bypass and abuse
 
 ---
 
-## Tips
+## 技巧
 
-**Use `--focus edge-cases` for moderation.** The highest-impact moderation failures are almost always edge cases — borderline content, context-dependent meaning, and cultural sensitivity. The obvious cases are easy; the edge cases define your platform's reputation.
+**对审核使用 `--focus edge-cases`。** 影响最大的审核失败几乎总是边缘案例——边界内容、依赖上下文的含义和文化敏感性。明显的案例很容易；边缘案例定义了你平台的声誉。
 
-**Run a separate `--domain security` scenario for abuse vectors.** Adversarial actors actively study your moderation system. A security-focused scenario run surfaces bypass techniques (homoglyphs, invisible characters, image steganography) that product-focused runs miss.
+**为滥用向量单独运行 `--domain security` 场景。** 对抗性行为者积极研究你的审核系统。专注于安全的场景运行会发现产品专注运行遗漏的绕过技术（同形字、不可见字符、图像隐写术）。
 
-**Moderation is a product problem, not just a technical one.** Use `--domain product` to generate scenarios in user-story language. This produces output your trust & safety team can review directly — not just your engineers.
+**审核是产品问题，不仅仅是技术问题。** 使用 `--domain product` 以用户故事语言生成场景。这会产生你的信任与安全团队可以直接审查的输出——而不仅仅是工程师。
 
 ---
 
 <div align="center">
 
-**[Scenario Guides](README.md)** | **[Scenario Command Reference](../autoresearch-scenario.md)** | **[Chains & Combinations](../chains-and-combinations.md)**
+**[场景指南](README.md)** | **[场景命令参考](../autoresearch-scenario.md)** | **[链式组合](../chains-and-combinations.md)**
 
 </div>

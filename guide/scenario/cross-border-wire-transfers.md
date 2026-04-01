@@ -1,10 +1,10 @@
-# Scenario: Cross-Border Wire Transfers
+# 场景：跨境电汇
 
-> Explore failure modes in international wire transfers: compliance screening, currency conversion, correspondent banking, fraud detection, reconciliation, and sanctions enforcement.
+> 探索国际电汇中的失败模式：合规筛查、货币转换、代理行路由、欺诈检测、对账以及制裁执行。
 
 ---
 
-## The Command
+## 命令
 
 ```
 /autoresearch:scenario --domain security --depth deep
@@ -14,165 +14,165 @@ Iterations: 35
 
 ---
 
-## What This Explores
+## 探索内容
 
-Cross-border transfers are one of the most regulated, multi-party processes in software. A single transaction touches compliance (AML/KYC/sanctions), currency markets (FX rates that change by the second), correspondent banking networks (SWIFT/intermediary banks), and fraud detection — all with regulatory deadlines and financial penalties for failures.
+跨境转账是软件中受监管最严格、多方参与最多的流程之一。单笔交易涉及合规（AML/KYC/制裁）、外汇市场（逐秒变化的汇率）、代理行网络（SWIFT/中间行）和欺诈检测——所有这些都有监管截止日期和失败的财务处罚。
 
-**Key dimensions weighted:**
-- **Abuse** — sanctions evasion, structuring (smurfing), money laundering patterns
-- **Permission** — transaction limits, dual approval thresholds, beneficiary verification
-- **Integration** — SWIFT network timeout, correspondent bank rejection, FX rate expiry
-- **Temporal** — cut-off times, value date mismatch, holiday calendar differences
-- **Error** — IBAN validation failure, intermediary bank fee deduction, partial credit
-
----
-
-## Example Situations Generated
-
-### Situation #1 — Sanctions list updated mid-transaction
-**Dimension:** Abuse | **Severity:** Critical
-
-**Preconditions:**
-- Customer initiates $50,000 wire to a business in Country X
-- Compliance screening passes at 10:00 AM
-- At 10:15 AM, OFAC updates the SDN list, adding the recipient entity
-
-**Situation:**
-Transaction is queued for SWIFT transmission at 10:30 AM. The compliance check passed 30 minutes ago but the sanctions list has since changed. If transmitted, the bank is in violation of sanctions law.
-
-**Expected Outcome:**
-Re-screening against updated sanctions lists occurs at every state transition (initiation, approval, transmission, settlement). Transaction is caught at the pre-transmission gate: "Hold — recipient added to SDN list at 10:15 AM. Transaction blocked pending compliance review."
-
-**Failure Signal:**
-Transaction is transmitted to SWIFT without re-screening. Bank discovers the violation during post-transaction monitoring, 24 hours later. Regulatory reporting obligation triggered. Potential fine: $1M+.
-
-**Mitigations:**
-- Re-screen at every state transition, not just at initiation
-- Real-time sanctions list subscription with webhook push notifications
-- Automatic hold on all pending transactions when sanctions list updates, released after re-screening
+**关键维度权重：**
+- **Abuse（滥用）** — 制裁规避、结构性交易（化整为零）、洗钱模式
+- **Permission（权限）** — 交易限额、双重审批阈值、受益人核验
+- **Integration（集成）** — SWIFT 网络超时、代理行拒绝、外汇汇率过期
+- **Temporal（时序）** — 截止时间、起息日不匹配、节假日日历差异
+- **Error（错误）** — IBAN 验证失败、中间行手续费扣除、部分到账
 
 ---
 
-### Situation #2 — FX rate expires between quote and execution
-**Dimension:** Temporal | **Severity:** High
+## 生成的示例情景
 
-**Preconditions:**
-- Customer requests USD → EUR conversion for a €100,000 transfer
-- FX desk quotes rate 1.0850 with 30-second validity window
+### 情景 #1 — 交易进行中制裁名单更新
+**维度：** Abuse | **严重程度：** Critical
 
-**Situation:**
-Customer reviews the quote, enters approval code, and clicks confirm at second 32 — two seconds after the rate expired. Market has moved to 1.0870 (unfavorable for the bank).
+**前提条件：**
+- 客户在上午 10:00 发起向 X 国某企业的 5 万美元电汇
+- 合规筛查通过
+- 上午 10:15，OFAC 更新 SDN 名单，将收款实体加入
 
-**Expected Outcome:**
-System detects expired rate. Shows: "Rate has expired. New rate: 1.0870 (€100,000 = $108,700). Previous quote was $108,500. Accept new rate?" Customer can accept or request a new quote.
+**情景：**
+交易在上午 10:30 排队等待 SWIFT 传输。合规检查 30 分钟前通过，但制裁名单已更新。如果传输，银行将违反制裁法律。
 
-**Failure Signal:**
-System executes at the expired rate (1.0850), and the bank absorbs the $200 loss. Or system executes at current market rate without informing the customer, causing a complaint.
+**预期结果：**
+在每次状态转换（发起、审批、传输、结算）时对更新的制裁名单进行重新筛查。交易在预传输门控处被捕获："暂停——收款方于 10:15 被加入 SDN 名单。交易已冻结，待合规审核。"
 
-**Mitigations:**
-- Rate validity enforced server-side with cryptographic timestamp (not client-side timer)
-- Automatic re-quote with clear comparison to original quote
-- Rate lock-in option: customer pays a small premium for a 5-minute guaranteed rate
+**失败信号：**
+交易未经重新筛查就传输到 SWIFT。银行在交易后监控中 24 小时后发现违规。触发监管报告义务。潜在罚款：100 万美元以上。
 
----
-
-### Situation #3 — Correspondent bank deducts unexpected fee
-**Dimension:** Integration | **Severity:** Medium
-
-**Preconditions:**
-- Transfer of $10,000 from Bank A (US) to Bank C (Thailand) via intermediary Bank B (Singapore)
-- Customer selected "OUR" (sender pays all fees)
-
-**Situation:**
-Bank B deducts a $25 intermediary fee from the transfer amount. Recipient bank C receives $9,975 instead of $10,000. Recipient expected exactly $10,000 and flags it as a short payment.
-
-**Expected Outcome:**
-System pre-calculates expected fees for the routing path and warns: "Intermediary fees of approximately $25-50 may apply. Recipient may receive $9,950-$9,975." Or: system adds buffer to outgoing amount to cover intermediary fees.
-
-**Failure Signal:**
-Recipient receives less than expected. Customer complaint filed. Reconciliation team spends 2 hours investigating the $25 discrepancy.
-
-**Mitigations:**
-- Fee estimation based on historical data for each correspondent bank in the routing path
-- Pre-transfer disclosure: "Estimated intermediary fees: $25-50. Recipient will receive approximately $9,950-$9,975"
-- Option to send gross amount ($10,025) to ensure recipient receives exactly $10,000
+**缓解措施：**
+- 在每次状态转换时重新筛查，而不仅仅是在发起时
+- 带 webhook 推送通知的实时制裁名单订阅
+- 制裁名单更新时自动暂停所有待处理交易，重新筛查后解除
 
 ---
 
-### Situation #4 — Structuring detection across multiple accounts
-**Dimension:** Abuse | **Severity:** Critical
+### 情景 #2 — 报价与执行之间外汇汇率过期
+**维度：** Temporal | **严重程度：** High
 
-**Preconditions:**
-- Customer holds 3 accounts at the bank (personal checking, business, savings)
-- Currency Transaction Report (CTR) threshold is $10,000
+**前提条件：**
+- 客户申请 10 万欧元的美元至欧元转换
+- 外汇台报价汇率 1.0850，有效期 30 秒
 
-**Situation:**
-Customer initiates: $9,500 wire from checking, $9,800 from business, and $9,700 from savings — all to the same beneficiary, all on the same day. Each transaction individually is below the CTR threshold.
+**情景：**
+客户审查报价、输入审批码，并在第 32 秒点击确认——比汇率过期晚两秒。市场已移动至 1.0870（对银行不利）。
 
-**Expected Outcome:**
-Transaction monitoring system aggregates transfers by: beneficiary + customer + time window. Detects pattern: same-day transfers to same beneficiary totaling $29,000 from related accounts. SAR (Suspicious Activity Report) alert generated. Transactions held pending compliance review.
+**预期结果：**
+系统检测到汇率过期。显示："汇率已过期。新汇率：1.0870（10 万欧元 = 108,700 美元）。上次报价为 108,500 美元。是否接受新汇率？"客户可以接受或申请新报价。
 
-**Failure Signal:**
-Each transaction processes independently. No aggregation across accounts. Structuring pattern is not detected. Bank fails BSA/AML reporting obligation.
+**失败信号：**
+系统按过期汇率（1.0850）执行，银行承担 200 美元损失。或系统按当前市场汇率执行但未通知客户，导致投诉。
 
-**Mitigations:**
-- Cross-account aggregation in transaction monitoring (same beneficial owner, same beneficiary, rolling 24h window)
-- Velocity checks: N transfers to same beneficiary within 24 hours triggers review
-- Graph-based analysis: detect related accounts (shared address, phone, SSN) for aggregation
-
----
-
-### Situation #5 — Holiday calendar mismatch causes value date rejection
-**Dimension:** Temporal | **Severity:** Medium
-
-**Preconditions:**
-- US bank initiates wire on Friday to Japan
-- Monday is a Japanese national holiday (not a US holiday)
-
-**Situation:**
-Transfer specifies value date of Monday (next business day in US). Japanese correspondent bank rejects: Monday is not a valid settlement date in JPY. Transfer bounces back with SWIFT rejection code.
-
-**Expected Outcome:**
-System checks BOTH originating and destination country holiday calendars when calculating value date. Automatically selects Tuesday as the value date. Customer sees: "Settlement date: Tuesday [date] (Monday is a holiday in Japan)."
-
-**Failure Signal:**
-Transfer fails. SWIFT rejection received 24 hours later. Customer is confused why their "next business day" transfer was rejected. Manual intervention required to resubmit.
-
-**Mitigations:**
-- Multi-country holiday calendar integration (originating, destination, intermediary, and currency settlement calendars)
-- Pre-validation of value date against all relevant calendars before SWIFT submission
-- Auto-adjustment to next valid date with customer notification
+**缓解措施：**
+- 服务器端带加密时间戳的汇率有效性执行（不依赖客户端计时器）
+- 自动重新报价，清晰显示与原报价的比较
+- 汇率锁定选项：客户支付小额溢价换取 5 分钟保证汇率
 
 ---
 
-### Situation #6 — Dual approval timeout on high-value transfer
-**Dimension:** Permission | **Severity:** Medium
+### 情景 #3 — 代理行扣除意外手续费
+**维度：** Integration | **严重程度：** Medium
 
-**Preconditions:**
-- Bank policy: transfers above $100,000 require dual approval (maker + checker)
-- Maker initiates $250,000 transfer at 4:45 PM Friday
+**前提条件：**
+- A 银行（美国）经中间行 B（新加坡）向 C 银行（泰国）转账 10,000 美元
+- 客户选择"OUR"（汇款方承担所有手续费）
 
-**Situation:**
-Checker (approver) has left for the weekend. Approval request sits in queue. Customer expects the wire to settle Monday. Without dual approval, the transfer cannot be submitted to SWIFT until the checker approves — potentially Tuesday if Monday is the next business day.
+**情景：**
+B 银行从转账金额中扣除 25 美元中间行手续费。C 银行收到 9,975 美元而非 10,000 美元。收款方预期恰好 10,000 美元，将其标记为短款。
 
-**Expected Outcome:**
-System shows estimated settlement date factoring in approval queue: "Pending dual approval. If approved by 5:00 PM Friday: settlement Monday. If approved Monday: settlement Tuesday." Escalation to backup approver after 2-hour timeout.
+**预期结果：**
+系统预先计算路由路径的预期手续费并警告："可能产生约 25-50 美元的中间行手续费。收款方可能收到 9,950-9,975 美元。"或：系统在汇出金额中增加缓冲以覆盖中间行手续费。
 
-**Failure Signal:**
-Customer believes transfer was sent Friday. It sits unapproved over the weekend. Settlement is delayed by 2 business days. Customer discovers the delay when checking with the recipient.
+**失败信号：**
+收款方收到少于预期的金额。提交客户投诉。对账团队花 2 小时调查 25 美元差异。
 
-**Mitigations:**
-- Automatic escalation to backup approver after configurable timeout (2 hours)
-- Clear status tracking visible to customer: "Pending approval — 0 of 2 approvals received"
-- Pre-submission approval: for known recurring transfers, allow pre-approved templates that bypass individual approval
+**缓解措施：**
+- 基于路由路径中每个代理行历史数据的手续费估算
+- 转账前披露："预计中间行手续费：25-50 美元。收款方将收到约 9,950-9,975 美元"
+- 发送总额（10,025 美元）以确保收款方恰好收到 10,000 美元的选项
 
 ---
 
-## Chain It
+### 情景 #4 — 跨多个账户的结构性交易检测
+**维度：** Abuse | **严重程度：** Critical
 
-### scenario → security (adversarial)
+**前提条件：**
+- 客户在该行持有 3 个账户（个人支票、商业账户、储蓄账户）
+- 货币交易报告（CTR）阈值为 10,000 美元
+
+**情景：**
+客户发起：从支票账户汇款 9,500 美元、从商业账户汇款 9,800 美元、从储蓄账户汇款 9,700 美元——全部汇往同一受益人，全部在同一天。每笔交易单独低于 CTR 阈值。
+
+**预期结果：**
+交易监控系统按受益人 + 客户 + 时间窗口聚合转账。检测到模式：同一天从关联账户向同一受益人转账共 29,000 美元。生成可疑活动报告（SAR）告警。交易暂停，待合规审核。
+
+**失败信号：**
+每笔交易独立处理。账户间无聚合。未检测到结构性交易模式。银行未能履行 BSA/AML 报告义务。
+
+**缓解措施：**
+- 交易监控中的跨账户聚合（同一实际受益人、同一收款方、滚动 24 小时窗口）
+- 速度检查：24 小时内向同一收款方的 N 笔转账触发审核
+- 基于图的分析：检测关联账户（共同地址、电话、SSN）以进行聚合
+
+---
+
+### 情景 #5 — 节假日日历不匹配导致起息日被拒绝
+**维度：** Temporal | **严重程度：** Medium
+
+**前提条件：**
+- 美国银行周五向日本发起电汇
+- 周一是日本国定假日（非美国假日）
+
+**情景：**
+转账指定起息日为周一（美国下一个工作日）。日本代理行拒绝：周一不是 JPY 的有效结算日期。转账以 SWIFT 拒绝码退回。
+
+**预期结果：**
+系统在计算起息日时检查汇款方和目的地国家的节假日日历。自动选择周二作为起息日。客户看到："结算日期：[日期] 周二（周一是日本的节假日）。"
+
+**失败信号：**
+转账失败。24 小时后收到 SWIFT 拒绝。客户困惑为什么他们的"下一工作日"转账被拒绝。需要人工干预重新提交。
+
+**缓解措施：**
+- 多国节假日日历集成（汇款方、目的地、中间行和货币结算日历）
+- SWIFT 提交前对所有相关日历进行起息日预验证
+- 自动调整到下一个有效日期并通知客户
+
+---
+
+### 情景 #6 — 大额转账的双重审批超时
+**维度：** Permission | **严重程度：** Medium
+
+**前提条件：**
+- 银行政策：超过 10 万美元的转账需要双重审批（发起人 + 复核人）
+- 发起人在周五下午 4:45 发起 25 万美元转账
+
+**情景：**
+复核人（审批人）已离开去度周末。审批请求在队列中等待。客户期望电汇在周一结算。没有双重审批，转账无法提交到 SWIFT，直到复核人审批——如果周一是下一个工作日，则可能是周二。
+
+**预期结果：**
+系统显示考虑审批队列的预计结算日期："待双重审批。如周五下午 5:00 前审批：周一结算。如周一审批：周二结算。"2 小时超时后升级给备用审批人。
+
+**失败信号：**
+客户认为转账已在周五发送。它在周末无人审批地等待。结算延迟 2 个工作日。客户在向收款方询问时发现延迟。
+
+**缓解措施：**
+- 可配置超时后自动升级给备用审批人（2 小时）
+- 客户可见的清晰状态追踪："待审批——已收到 0/2 个审批"
+- 提交前审批：对已知的定期转账，允许预审批模板绕过个别审批
+
+---
+
+## 链式组合
+
+### scenario → security（对抗性）
 ```bash
-# Red-team the wire transfer system for fraud and compliance gaps
+# 对电汇系统进行欺诈和合规漏洞红队测试
 /autoresearch:security
 Scope: src/transfers/**, src/compliance/**, src/fraud/**
 Focus: Sanctions evasion, structuring detection, SWIFT message tampering, approval bypass
@@ -191,7 +191,7 @@ Guard: python -m pytest tests/transfers/
 Iterations: 20
 ```
 
-### predict → scenario (full pipeline)
+### predict → scenario（完整流水线）
 ```bash
 /autoresearch:predict --adversarial --chain scenario,security,fix,ship
 Scope: src/transfers/**
@@ -200,18 +200,18 @@ Goal: Ensure wire transfer system is compliant, fraud-resistant, and operational
 
 ---
 
-## Tips
+## 技巧
 
-**Always use `--domain security` for financial scenarios.** Wire transfers are adversarial by nature — bad actors actively probe for compliance gaps. The security domain weights abuse and permission dimensions higher, surfacing structuring patterns, sanctions evasion, and approval bypasses that product-domain runs miss.
+**对金融场景始终使用 `--domain security`。** 电汇本质上是对抗性的——恶意行为者积极探测合规漏洞。安全领域对滥用和权限维度赋予更高权重，发现产品领域运行遗漏的结构性交易模式、制裁规避和审批绕过。
 
-**Compliance is temporal.** Sanctions lists update daily, FX rates change by the second, and holiday calendars vary by country. Run a dedicated temporal scenario: `/autoresearch:scenario --depth deep --focus temporal` with `Scenario: Wire transfer value date calculation across multiple timezones and holiday calendars`.
+**合规是时序问题。** 制裁名单每天更新，外汇汇率每秒变化，节假日日历因国而异。运行专用时序场景：`/autoresearch:scenario --depth deep --focus temporal`，场景为 `Wire transfer value date calculation across multiple timezones and holiday calendars`。
 
-**Reconciliation is where bugs hide.** The outgoing transfer may succeed, but reconciling the confirmation from the correspondent bank is a separate failure domain. Run: `/autoresearch:scenario --depth standard` with `Scenario: End-of-day reconciliation of 500 wire transfers with mismatches from correspondent bank confirmations`.
+**对账是 bug 隐藏的地方。** 汇出转账可能成功，但与代理行确认的对账是一个独立的失败域。运行：`/autoresearch:scenario --depth standard`，场景为 `End-of-day reconciliation of 500 wire transfers with mismatches from correspondent bank confirmations`。
 
 ---
 
 <div align="center">
 
-**[Scenario Guides](README.md)** | **[Scenario Command Reference](../autoresearch-scenario.md)** | **[Chains & Combinations](../chains-and-combinations.md)**
+**[场景指南](README.md)** | **[场景命令参考](../autoresearch-scenario.md)** | **[链式组合](../chains-and-combinations.md)**
 
 </div>

@@ -1,10 +1,10 @@
-# Scenario: Document Collaboration
+# 场景：文档协作
 
-> Explore failure modes in real-time collaborative editing: conflict resolution, operational transforms, permission changes, version history, and offline sync.
+> 探索实时协作编辑中的失败模式：冲突解决、操作转换、权限变更、版本历史以及离线同步。
 
 ---
 
-## The Command
+## 命令
 
 ```
 /autoresearch:scenario --domain software --depth deep --focus concurrent
@@ -14,161 +14,161 @@ Iterations: 35
 
 ---
 
-## What This Explores
+## 探索内容
 
-Real-time collaboration is a distributed systems problem disguised as a productivity feature. Multiple users editing the same paragraph, cursor positions that must track across remote changes, permission changes that take effect mid-edit, and offline edits that must merge without data loss — all while maintaining the illusion of a single coherent document.
+实时协作是伪装成生产力功能的分布式系统问题。多个用户同时编辑同一段落、必须跨远程变更追踪的光标位置、在活跃编辑中途生效的权限变更，以及必须在不丢失数据的情况下合并的离线编辑——所有这些都要维持单一一致文档的幻觉。
 
-**Key dimensions weighted:**
-- **Concurrent** — two users editing same paragraph, cursor tracking, selection conflicts
-- **State transition** — suggesting mode → editing mode, permission change during active edit, document lock
-- **Permission** — viewer gaining edit access mid-session, comment-only user, link sharing scope
-- **Recovery** — offline edits merging on reconnect, version restore while others are editing
-- **Data variation** — RTL text mixed with LTR, large table insertion, embedded media, code blocks
-
----
-
-## Example Situations Generated
-
-### Situation #1 — Two users edit the same sentence simultaneously
-**Dimension:** Concurrent | **Severity:** High
-
-**Preconditions:**
-- User A and User B both have edit access to the document
-- Both place their cursor in the same sentence: "The quick brown fox"
-
-**Situation:**
-User A changes "brown" to "red" while User B simultaneously changes "brown" to "blue". Both changes arrive at the server within 100ms.
-
-**Expected Outcome:**
-Operational Transform (OT) or CRDT resolves deterministically. One user's change wins based on a consistent tiebreaker (e.g., user ID ordering). The other user sees their change replaced with a brief highlight showing the conflict was resolved. Result: "The quick red fox" (or blue, consistently).
-
-**Failure Signal:**
-Document shows "The quick redblue fox" (concatenated changes). Or users see different final states. Or the sentence disappears entirely.
-
-**Mitigations:**
-- CRDT (Conflict-free Replicated Data Type) for character-level merge
-- Last-writer-wins with consistent ordering (timestamp + user ID tiebreaker)
-- Visual indicator when a remote edit overwrites local uncommitted change
+**关键维度权重：**
+- **Concurrent（并发）** — 两个用户编辑同一段落、光标追踪、选择冲突
+- **State transition（状态转换）** — 建议模式 → 编辑模式、活跃编辑中权限变更、文档锁定
+- **Permission（权限）** — 会话中查看者获得编辑权限、仅评论用户、链接分享范围
+- **Recovery（恢复）** — 重连时离线编辑合并、其他人正在编辑时版本恢复
+- **Data variation（数据变体）** — RTL 文本与 LTR 混合、大型表格插入、嵌入媒体、代码块
 
 ---
 
-### Situation #2 — Permission revoked during active editing session
-**Dimension:** Permission | **Severity:** High
+## 生成的示例情景
 
-**Preconditions:**
-- User B has edit access and is actively typing in the document
-- Document owner revokes User B's edit access, changing them to viewer
+### 情景 #1 — 两个用户同时编辑同一句话
+**维度：** Concurrent | **严重程度：** High
 
-**Situation:**
-User B has typed 3 paragraphs of unsaved content in their local buffer. Permission change propagates to the server. User B's next sync attempt is rejected.
+**前提条件：**
+- 用户 A 和用户 B 都有文档编辑权限
+- 两人都将光标放在同一句话中："The quick brown fox"
 
-**Expected Outcome:**
-User B receives a clear notification: "Your access has been changed to view-only. Your recent edits have been saved to your clipboard." Unsaved content is preserved locally, not silently discarded.
+**情景：**
+用户 A 将"brown"改为"red"，同时用户 B 将"brown"改为"blue"。两个变更在 100 毫秒内到达服务器。
 
-**Failure Signal:**
-User B's 3 paragraphs of work are silently lost. Or the UI freezes in an inconsistent state — edit toolbar visible but all actions fail with 403.
+**预期结果：**
+操作转换（OT）或 CRDT 确定性地解决冲突。一个用户的变更基于一致的决胜规则（如用户 ID 排序）获胜。另一个用户看到他们的变更被替换，并有简短高亮显示冲突已解决。结果："The quick red fox"（或 blue，一致的）。
 
-**Mitigations:**
-- Grace period: pending local operations are flushed to server before permission change takes effect
-- If flush fails: save unsaved content to user's local clipboard/drafts
-- Immediate UI update: switch to viewer mode with toast notification explaining what happened
+**失败信号：**
+文档显示"The quick redblue fox"（变更拼接）。或用户看到不同的最终状态。或句子完全消失。
 
----
-
-### Situation #3 — Offline edits from two users merge on reconnect
-**Dimension:** Recovery | **Severity:** High
-
-**Preconditions:**
-- User A goes offline and edits paragraphs 3-5
-- User B (online) edits paragraphs 4-6 during the same period
-
-**Situation:**
-User A reconnects after 30 minutes. Their offline edits (paragraphs 3-5) must merge with User B's online edits (paragraphs 4-6). Paragraphs 4-5 were edited by both users.
-
-**Expected Outcome:**
-CRDT/OT merge produces a coherent document. Conflicting sections in paragraphs 4-5 are merged at character level. User A sees a "merged offline changes" notification with the option to review what changed.
-
-**Failure Signal:**
-User A's offline edits overwrite User B's changes entirely. Or vice versa. Or paragraphs are duplicated. Or the document enters a corrupt state requiring version restore.
-
-**Mitigations:**
-- CRDT with vector clocks: offline operations are timestamped and merged causally
-- Conflict markers for irreconcilable changes (similar to git merge conflicts)
-- Automatic snapshot before merging offline changes — easy rollback if merge produces garbage
+**缓解措施：**
+- CRDT（无冲突复制数据类型）用于字符级合并
+- 带一致排序的最后写入者优先（时间戳 + 用户 ID 决胜规则）
+- 远程编辑覆盖本地未提交变更时的视觉指示器
 
 ---
 
-### Situation #4 — Version restore while 3 users are editing
-**Dimension:** State transition | **Severity:** High
+### 情景 #2 — 活跃编辑会话中权限被撤销
+**维度：** Permission | **严重程度：** High
 
-**Preconditions:**
-- Document has 50 versions in history
-- 3 users are actively editing the current version
-- Document owner clicks "Restore version 42"
+**前提条件：**
+- 用户 B 有编辑权限且正在文档中积极输入
+- 文档所有者撤销用户 B 的编辑权限，将其改为查看者
 
-**Situation:**
-Document content is replaced with version 42's content. The 3 active editors have local buffers with changes based on the current (version 50) content. Their pending operations reference positions that no longer exist.
+**情景：**
+用户 B 在本地缓冲区中输入了 3 段未保存的内容。权限变更传播到服务器。用户 B 的下次同步尝试被拒绝。
 
-**Expected Outcome:**
-Version restore creates a new version (51) with version 42's content. Active editors receive: "Document was restored to an earlier version. Your recent changes are available in version history." Their local buffers are discarded, but their contributions exist in versions 48-50.
+**预期结果：**
+用户 B 收到清晰通知："您的访问权限已更改为仅查看。您最近的编辑已保存到剪贴板。"未保存的内容在本地保留，不被静默丢弃。
 
-**Failure Signal:**
-Active editors' pending operations apply to version 42 content at wrong positions, corrupting the document. Or editors' local state diverges from server state permanently.
+**失败信号：**
+用户 B 的 3 段工作被静默丢失。或 UI 卡在不一致状态——编辑工具栏可见但所有操作以 403 失败。
 
-**Mitigations:**
-- Version restore = new version (not overwrite), preserving full history
-- Broadcast "document reset" event to all connected clients, forcing full re-sync
-- Active editors' unsaved work is auto-saved as a named version before restore
-
----
-
-### Situation #5 — Large table paste crashes collaborative sync
-**Dimension:** Data variation | **Severity:** Medium
-
-**Preconditions:**
-- User pastes a 500-row × 20-column table from Excel
-- 2 other users are actively viewing the document
-
-**Situation:**
-The paste generates 10,000+ OT operations (one per cell). Broadcasting these operations to connected clients causes a sync backlog. Other users see the document freeze for 15 seconds as operations replay.
-
-**Expected Outcome:**
-Large paste is batched as a single compound operation. Connected clients receive one "insert table" event, not 10,000 cell events. Render is progressive — table frame appears immediately, cells populate asynchronously.
-
-**Failure Signal:**
-Document freezes for all users during paste. WebSocket connection drops due to message backlog. Some users see a partially rendered table with missing cells.
-
-**Mitigations:**
-- Batch compound operations: group paste into a single operation at the wire protocol level
-- Progressive rendering: skeleton table with cells populating in viewport-priority order
-- Operation compression: consecutive cell inserts in the same table merged server-side before broadcast
+**缓解措施：**
+- 宽限期：权限变更生效前，待处理的本地操作被刷新到服务器
+- 如果刷新失败：将未保存内容保存到用户的本地剪贴板/草稿
+- 立即 UI 更新：切换到查看者模式，带说明情况的 toast 通知
 
 ---
 
-### Situation #6 — Comment thread on deleted text
-**Dimension:** State transition | **Severity:** Low
+### 情景 #3 — 两个用户的离线编辑在重连时合并
+**维度：** Recovery | **严重程度：** High
 
-**Preconditions:**
-- User A comments on the sentence "Revenue grew 15% in Q3"
-- Comment thread has 4 replies discussing the figure
+**前提条件：**
+- 用户 A 离线并编辑了第 3-5 段
+- 用户 B（在线）在同一期间编辑了第 4-6 段
 
-**Situation:**
-User B deletes the entire paragraph containing the commented sentence. The text anchor for the comment thread no longer exists.
+**情景：**
+用户 A 30 分钟后重连。他们的离线编辑（第 3-5 段）必须与用户 B 的在线编辑（第 4-6 段）合并。两个用户都编辑了第 4-5 段。
 
-**Expected Outcome:**
-Comment thread is orphaned but preserved — shown in a "resolved/orphaned comments" sidebar with the original text context. Not silently deleted.
+**预期结果：**
+CRDT/OT 合并产生一致的文档。第 4-5 段的冲突部分在字符级合并。用户 A 看到"已合并离线变更"通知，并可以审查变更内容。
 
-**Failure Signal:**
-Comment thread and its 4 replies are permanently deleted when anchor text is removed. Participants lose their discussion with no notification.
+**失败信号：**
+用户 A 的离线编辑完全覆盖了用户 B 的变更，或反之。或段落重复。或文档进入需要版本恢复的损坏状态。
 
-**Mitigations:**
-- Comments store a snapshot of their anchor text at creation time
-- Orphaned comments move to a "detached comments" panel with original context
-- Notification to comment participants: "The text this comment references was removed by User B"
+**缓解措施：**
+- 带向量时钟的 CRDT：离线操作带时间戳并因果合并
+- 不可调和变更的冲突标记（类似 git 合并冲突）
+- 合并离线变更前自动快照——如果合并产生垃圾则易于回滚
 
 ---
 
-## Chain It
+### 情景 #4 — 3 个用户正在编辑时恢复版本
+**维度：** State transition | **严重程度：** High
+
+**前提条件：**
+- 文档历史中有 50 个版本
+- 3 个用户正在积极编辑当前版本
+- 文档所有者点击"恢复版本 42"
+
+**情景：**
+文档内容被版本 42 的内容替换。3 个活跃编辑者有基于当前（版本 50）内容的变更的本地缓冲区。他们待处理的操作引用了不再存在的位置。
+
+**预期结果：**
+版本恢复创建一个新版本（51），内容为版本 42。活跃编辑者收到："文档已恢复到较早版本。您最近的变更可在版本历史中找到。"他们的本地缓冲区被丢弃，但他们的贡献存在于版本 48-50 中。
+
+**失败信号：**
+活跃编辑者的待处理操作应用到版本 42 内容的错误位置，损坏文档。或编辑者的本地状态与服务器状态永久分叉。
+
+**缓解措施：**
+- 版本恢复 = 新版本（而非覆盖），保留完整历史
+- 向所有连接的客户端广播"文档重置"事件，强制完整重新同步
+- 活跃编辑者的未保存工作在恢复前自动保存为命名版本
+
+---
+
+### 情景 #5 — 大型表格粘贴使协作同步崩溃
+**维度：** Data variation | **严重程度：** Medium
+
+**前提条件：**
+- 用户从 Excel 粘贴了一个 500 行 × 20 列的表格
+- 另外 2 个用户正在积极查看文档
+
+**情景：**
+粘贴生成了 10,000 多个 OT 操作（每个单元格一个）。将这些操作广播给连接的客户端导致同步积压。其他用户看到文档冻结 15 秒，因为操作在重放。
+
+**预期结果：**
+大型粘贴被批处理为单个复合操作。连接的客户端收到一个"插入表格"事件，而非 10,000 个单元格事件。渲染是渐进式的——表格框架立即出现，单元格异步填充。
+
+**失败信号：**
+粘贴期间文档对所有用户冻结。WebSocket 连接因消息积压而断开。一些用户看到有缺失单元格的部分渲染表格。
+
+**缓解措施：**
+- 批处理复合操作：在线路协议级别将粘贴分组为单个操作
+- 渐进式渲染：带视口优先顺序填充单元格的骨架表格
+- 操作压缩：同一表格中连续的单元格插入在广播前服务器端合并
+
+---
+
+### 情景 #6 — 已删除文本上的评论线程
+**维度：** State transition | **严重程度：** Low
+
+**前提条件：**
+- 用户 A 对句子"Revenue grew 15% in Q3"进行了评论
+- 评论线程有 4 条讨论该数字的回复
+
+**情景：**
+用户 B 删除了包含被评论句子的整个段落。评论线程的文本锚点不再存在。
+
+**预期结果：**
+评论线程成为孤立但被保留——显示在"已解决/孤立评论"侧边栏中，附带原始文本上下文。不被静默删除。
+
+**失败信号：**
+评论线程及其 4 条回复在锚文本被删除时被永久删除。参与者在没有通知的情况下失去了他们的讨论。
+
+**缓解措施：**
+- 评论在创建时存储其锚文本的快照
+- 孤立评论移到"分离评论"面板，附带原始上下文
+- 通知评论参与者："此评论引用的文本已被用户 B 删除"
+
+---
+
+## 链式组合
 
 ### scenario → debug → fix
 ```bash
@@ -184,7 +184,7 @@ Iterations: 25
 
 ### scenario → security
 ```bash
-# Audit permission model and data isolation
+# 审计权限模型和数据隔离
 /autoresearch:security
 Scope: src/collaboration/**, src/permissions/**, src/sharing/**
 Focus: Permission bypass, link sharing scope, edit injection via WebSocket
@@ -200,18 +200,18 @@ Goal: Ensure collaborative editing handles all concurrency edge cases
 
 ---
 
-## Tips
+## 技巧
 
-**CRDTs and OT have different failure profiles.** If your system uses OT, focus on `--focus concurrent` (operation ordering is the weak point). If CRDT, focus on `--focus recovery` (offline merge is the weak point). Run the appropriate focused scenario.
+**CRDT 和 OT 有不同的失败特征。** 如果你的系统使用 OT，聚焦于 `--focus concurrent`（操作排序是弱点）。如果是 CRDT，聚焦于 `--focus recovery`（离线合并是弱点）。运行合适的专注场景。
 
-**Test with 3+ concurrent editors, not just 2.** Two-user conflicts have well-known solutions. Three-user conflicts reveal ordering assumptions that break when the conflict graph has cycles. Set up test scenarios with 3-5 simultaneous editors.
+**使用 3 个以上并发编辑者进行测试，而非仅 2 个。** 两用户冲突有众所周知的解决方案。三用户冲突揭示了当冲突图有环时会破坏的排序假设。设置 3-5 个同时编辑者的测试场景。
 
-**Permission changes during active sessions are underexplored.** Most collaboration systems test permissions at session start. Run a dedicated scenario: `/autoresearch:scenario --depth shallow --focus permission` with `Scenario: Document permission changes while multiple users have active editing sessions`.
+**活跃会话中的权限变更被探索不足。** 大多数协作系统在会话开始时测试权限。运行专用场景：`/autoresearch:scenario --depth shallow --focus permission`，场景为 `Document permission changes while multiple users have active editing sessions`。
 
 ---
 
 <div align="center">
 
-**[Scenario Guides](README.md)** | **[Scenario Command Reference](../autoresearch-scenario.md)** | **[Chains & Combinations](../chains-and-combinations.md)**
+**[场景指南](README.md)** | **[场景命令参考](../autoresearch-scenario.md)** | **[链式组合](../chains-and-combinations.md)**
 
 </div>

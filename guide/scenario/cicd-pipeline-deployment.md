@@ -1,10 +1,10 @@
-# Scenario: CI/CD Pipeline Deployment
+# 场景：CI/CD 流水线部署
 
-> Explore failure modes in build, test, deploy, rollback, and secret management across automated delivery pipelines.
+> 探索自动化交付流水线中构建、测试、部署、回滚和密钥管理的失败模式。
 
 ---
 
-## The Command
+## 命令
 
 ```
 /autoresearch:scenario --domain software --depth deep --focus recovery
@@ -14,164 +14,164 @@ Iterations: 35
 
 ---
 
-## What This Explores
+## 探索内容
 
-CI/CD pipelines are state machines with catastrophic failure potential. A broken deploy can take down production; a leaked secret can compromise the entire infrastructure. The pipeline must handle partial failures, concurrent deploys, flaky tests, and secret rotation — all while maintaining an audit trail.
+CI/CD 流水线是具有灾难性失败潜力的状态机。一次部署失败可能导致生产停机；一次密钥泄漏可能危及整个基础设施。流水线必须处理部分失败、并发部署、不稳定测试和密钥轮换——同时维护审计跟踪。
 
-**Key dimensions weighted:**
-- **Recovery** — rollback mid-deploy, partial rollback, blue-green switch failure
-- **Error** — build timeout, test flakiness, deploy artifact corruption
-- **State transition** — concurrent deploys to same environment, promotion during rollback
-- **Permission** — secret exposure in logs, unauthorized production deploy, scope escalation
-- **Concurrent** — two PRs merged simultaneously, parallel pipeline runs on same branch
-
----
-
-## Example Situations Generated
-
-### Situation #1 — Rollback during active database migration
-**Dimension:** Recovery | **Severity:** Critical
-
-**Preconditions:**
-- Deploy v2.3.0 includes a database migration (add column, backfill data)
-- Migration is running (50% complete) when health checks fail
-
-**Situation:**
-Automated rollback triggers to revert to v2.2.0. But v2.2.0's code doesn't know about the new column. The half-migrated database is incompatible with both versions.
-
-**Expected Outcome:**
-Pipeline detects in-progress migration and pauses rollback. Alerts on-call with: "Migration in progress — manual intervention required." Provides options: complete migration + retry, or run reverse migration first.
-
-**Failure Signal:**
-Automatic rollback succeeds (code reverted) but database is in an inconsistent state. Application throws column-not-found errors on some rows, nil-reference errors on others.
-
-**Mitigations:**
-- Separate deploy from migrate: deploy code first (backward-compatible), run migration, then deploy code that uses new schema
-- Migration lock flag in deployment state that blocks automatic rollback
-- All migrations must be reversible (down migration tested in CI)
+**关键维度权重：**
+- **Recovery（恢复）** — 部署中途回滚、部分回滚、蓝绿切换失败
+- **Error（错误）** — 构建超时、测试不稳定、部署制品损坏
+- **State transition（状态转换）** — 并发部署到同一环境、回滚期间的晋升
+- **Permission（权限）** — 日志中的密钥暴露、未授权的生产部署、权限提升
+- **Concurrent（并发）** — 两个 PR 同时合并、同一分支上的并行流水线运行
 
 ---
 
-### Situation #2 — Secret leaked in build log
-**Dimension:** Permission | **Severity:** Critical
+## 生成的示例情景
 
-**Preconditions:**
-- Pipeline uses environment variables for database credentials
-- Debug mode is enabled for a failing build step
+### 情景 #1 — 活跃数据库迁移期间的回滚
+**维度：** Recovery | **严重程度：** Critical
 
-**Situation:**
-A developer adds `echo $DATABASE_URL` to debug a connection issue. CI log captures the full connection string including password. Log is visible to all team members and cached in CI provider for 30 days.
+**前提条件：**
+- 部署 v2.3.0 包含数据库迁移（添加列、回填数据）
+- 迁移正在运行（50% 完成）时健康检查失败
 
-**Expected Outcome:**
-CI system detects credential patterns in log output and redacts them in real-time. Build step warns: "Potential secret detected in output — redacted."
+**情景：**
+自动回滚触发以恢复到 v2.2.0。但 v2.2.0 的代码不知道新列。半迁移的数据库与两个版本都不兼容。
 
-**Failure Signal:**
-Full database credentials visible in CI logs. Secret scanner doesn't catch connection strings, only API key patterns.
+**预期结果：**
+流水线检测到进行中的迁移并暂停回滚。告知值班人员："迁移正在进行中——需要手动干预。"提供选项：完成迁移 + 重试，或先运行反向迁移。
 
-**Mitigations:**
-- Log redaction for known secret patterns (connection strings, API keys, tokens)
-- Pre-commit hook that blocks `echo $SECRET_*` patterns
-- Separate secret management (Vault/AWS Secrets Manager) with short-lived tokens
+**失败信号：**
+自动回滚成功（代码已恢复），但数据库处于不一致状态。应用在某些行上抛出列未找到错误，在其他行上抛出 nil 引用错误。
 
----
-
-### Situation #3 — Concurrent deploys race to same environment
-**Dimension:** Concurrent | **Severity:** High
-
-**Preconditions:**
-- PR #101 and PR #102 are merged to `main` within 30 seconds
-- Both trigger deploy pipelines to staging
-
-**Situation:**
-Pipeline for PR #101 starts deploying v1.8.1. Pipeline for PR #102 starts deploying v1.8.2 before #101 finishes. Both pipelines write to the same Kubernetes namespace or EC2 instances.
-
-**Expected Outcome:**
-Pipeline implements deploy locking — second deploy queues until first completes. Or: second deploy cancels first and takes over (last-write-wins with clean state).
-
-**Failure Signal:**
-Both deploys interleave — some pods run v1.8.1, others run v1.8.2. Health checks pass on some replicas and fail on others. Inconsistent state across the fleet.
-
-**Mitigations:**
-- Deploy mutex/lock per environment (Redis lock or CI provider's concurrency control)
-- Pipeline cancellation: newer commit cancels in-progress deploy of older commit
-- Kubernetes: rolling update with `maxSurge` and `maxUnavailable` ensures atomic version transitions
+**缓解措施：**
+- 将部署与迁移分离：先部署代码（向后兼容），运行迁移，然后部署使用新模式的代码
+- 部署状态中的迁移锁标志，阻止自动回滚
+- 所有迁移必须可逆（down 迁移在 CI 中测试）
 
 ---
 
-### Situation #4 — Flaky test causes deploy-blocking false positive
-**Dimension:** Error | **Severity:** Medium
+### 情景 #2 — 构建日志中的密钥泄漏
+**维度：** Permission | **严重程度：** Critical
 
-**Preconditions:**
-- Test suite includes a browser-based E2E test that depends on a 2-second animation timeout
-- CI environment is under load, running slower than developer machines
+**前提条件：**
+- 流水线使用环境变量存储数据库凭据
+- 为某个失败的构建步骤启用了调试模式
 
-**Situation:**
-E2E test fails with "element not found" because the animation took 3 seconds on the overloaded CI runner. Pipeline blocks the deploy. Developer re-runs — test passes. Third run — fails again. Deploy is blocked for 2 hours while team debates if it's "really broken."
+**情景：**
+开发者添加了 `echo $DATABASE_URL` 来调试连接问题。CI 日志捕获了包含密码的完整连接字符串。日志对所有团队成员可见，并在 CI 提供商处缓存 30 天。
 
-**Expected Outcome:**
-Pipeline retries failed tests once automatically. If the test passes on retry, it's flagged as "flaky" in the test report. Deploy proceeds but flaky test is logged for investigation.
+**预期结果：**
+CI 系统实时检测日志输出中的凭据模式并进行遮蔽。构建步骤警告："日志中检测到潜在密钥——已遮蔽。"
 
-**Failure Signal:**
-Deploy blocked indefinitely by a non-deterministic test. Team adds `skip` annotation and forgets about it. Flaky test accumulates to 15 skipped tests within a month.
+**失败信号：**
+CI 日志中可见完整的数据库凭据。密钥扫描器没有捕获连接字符串，只捕获 API 密钥模式。
 
-**Mitigations:**
-- Auto-retry for failed tests (1 retry, mark as flaky if it passes on retry)
-- Flaky test quarantine: tracked separately, don't block deploy, alert on accumulation
-- Split E2E tests into "deploy-blocking" (critical paths) and "informational" (nice-to-have)
-
----
-
-### Situation #5 — Promote to production during incident freeze
-**Dimension:** State transition | **Severity:** High
-
-**Preconditions:**
-- Production incident declared 30 minutes ago — deploy freeze is active
-- A developer's pre-freeze PR auto-promotes from staging to production
-
-**Situation:**
-Automated promotion pipeline doesn't check the incident freeze flag. Deploy reaches production, introducing new code during an active incident investigation.
-
-**Expected Outcome:**
-Pipeline checks deploy freeze status before any production promotion. Returns: "Deploy blocked — active incident freeze since 14:30 UTC. Contact #incident-channel to override."
-
-**Failure Signal:**
-New code deploys to production during incident. Incident investigation is complicated by "did this new deploy cause the issue?" Root cause analysis adds 2 hours.
-
-**Mitigations:**
-- Deploy freeze flag in pipeline configuration (checked at promotion gates)
-- Integration with incident management tool (PagerDuty, OpsGenie) for automatic freeze
-- Emergency override requires 2-person approval + audit log entry
+**缓解措施：**
+- 对已知密钥模式的日志遮蔽（连接字符串、API 密钥、令牌）
+- 阻止 `echo $SECRET_*` 模式的 pre-commit hook
+- 使用短生命周期令牌的独立密钥管理（Vault/AWS Secrets Manager）
 
 ---
 
-### Situation #6 — Artifact checksum mismatch between build and deploy
-**Dimension:** Error | **Severity:** Critical
+### 情景 #3 — 并发部署竞争同一环境
+**维度：** Concurrent | **严重程度：** High
 
-**Preconditions:**
-- Build step produces a Docker image, pushes to registry
-- Deploy step pulls the image by tag
+**前提条件：**
+- PR #101 和 PR #102 在 30 秒内合并到 `main`
+- 两者都触发向 staging 的部署流水线
 
-**Situation:**
-Between build and deploy, the image tag is overwritten by a concurrent pipeline (tag `:latest` is mutable). Deploy pulls a different image than what was built and tested.
+**情景：**
+PR #101 的流水线开始部署 v1.8.1。PR #102 的流水线在 #101 完成前开始部署 v1.8.2。两个流水线都写入同一个 Kubernetes 命名空间或 EC2 实例。
 
-**Expected Outcome:**
-Pipeline references images by immutable digest (SHA256), not mutable tags. Deploy pulls exactly the image that passed CI.
+**预期结果：**
+流水线实现部署锁定——第二个部署排队等待第一个完成。或者：第二个部署取消第一个并接管（后写入优先，状态干净）。
 
-**Failure Signal:**
-Deployed code doesn't match tested code. "Works in CI, broken in prod" with no code difference in git — because the artifact was swapped.
+**失败信号：**
+两个部署交错——一些 pod 运行 v1.8.1，另一些运行 v1.8.2。健康检查在某些副本上通过，在其他副本上失败。整个机群状态不一致。
 
-**Mitigations:**
-- Reference Docker images by digest (`sha256:abc123`), never by mutable tag
-- Pin build artifact to pipeline ID, verify checksum at deploy time
-- Image signing (cosign/Notary) with verification at deploy gate
+**缓解措施：**
+- 每个环境的部署互斥锁（Redis 锁或 CI 提供商的并发控制）
+- 流水线取消：较新的提交取消正在进行的旧提交部署
+- Kubernetes：带 `maxSurge` 和 `maxUnavailable` 的滚动更新确保原子版本过渡
 
 ---
 
-## Chain It
+### 情景 #4 — 不稳定测试导致部署阻塞的误报
+**维度：** Error | **严重程度：** Medium
+
+**前提条件：**
+- 测试套件包含依赖 2 秒动画超时的浏览器 E2E 测试
+- CI 环境负载较高，运行速度比开发者机器慢
+
+**情景：**
+E2E 测试以"元素未找到"失败，因为在过载的 CI runner 上动画花了 3 秒。流水线阻塞部署。开发者重新运行——测试通过。第三次运行——再次失败。部署被阻塞 2 小时，团队争论是否"真的坏了"。
+
+**预期结果：**
+流水线自动重试一次失败的测试。如果测试在重试时通过，在测试报告中将其标记为"不稳定"。部署继续，但不稳定测试被记录以供调查。
+
+**失败信号：**
+部署被非确定性测试无限期阻塞。团队添加 `skip` 注解然后忘记了。一个月内不稳定测试积累到 15 个跳过的测试。
+
+**缓解措施：**
+- 失败测试的自动重试（1 次重试，如果在重试时通过则标记为不稳定）
+- 不稳定测试隔离：单独追踪，不阻塞部署，积累时发出告警
+- 将 E2E 测试分为"阻塞部署"（关键路径）和"参考信息"（可选）
+
+---
+
+### 情景 #5 — 事故冻结期间晋升到生产
+**维度：** State transition | **严重程度：** High
+
+**前提条件：**
+- 30 分钟前宣布生产事故——部署冻结已激活
+- 开发者的冻结前 PR 自动从 staging 晋升到生产
+
+**情景：**
+自动晋升流水线没有检查事故冻结标志。部署到达生产，在活跃事故调查期间引入了新代码。
+
+**预期结果：**
+流水线在任何生产晋升前检查部署冻结状态。返回："部署已阻塞——自 UTC 14:30 起的活跃事故冻结。联系 #incident-channel 以覆盖。"
+
+**失败信号：**
+新代码在事故期间部署到生产。事故调查因"这次新部署是否导致了问题？"而复杂化。根本原因分析额外花费 2 小时。
+
+**缓解措施：**
+- 流水线配置中的部署冻结标志（在晋升门处检查）
+- 与事故管理工具（PagerDuty、OpsGenie）集成以自动冻结
+- 紧急覆盖需要双人审批 + 审计日志条目
+
+---
+
+### 情景 #6 — 构建与部署之间的制品校验和不匹配
+**维度：** Error | **严重程度：** Critical
+
+**前提条件：**
+- 构建步骤生成 Docker 镜像并推送到注册表
+- 部署步骤按标签拉取镜像
+
+**情景：**
+在构建和部署之间，镜像标签被并发流水线覆盖（标签 `:latest` 是可变的）。部署拉取了与构建和测试不同的镜像。
+
+**预期结果：**
+流水线通过不可变摘要（SHA256）而非可变标签引用镜像。部署拉取的正是通过 CI 的那个镜像。
+
+**失败信号：**
+部署的代码与测试的代码不匹配。"在 CI 中有效，在生产中损坏"，但 git 中没有代码差异——因为制品被替换了。
+
+**缓解措施：**
+- 通过摘要（`sha256:abc123`）而非可变标签引用 Docker 镜像
+- 将构建制品固定到流水线 ID，在部署时验证校验和
+- 在部署门处进行镜像签名（cosign/Notary）和验证
+
+---
+
+## 链式组合
 
 ### scenario → debug
 ```bash
-# Hunt for the bugs surfaced by scenario exploration
+# 寻找场景探索发现的 bug
 /autoresearch:debug
 Scope: .github/workflows/**, scripts/deploy/**, Dockerfile, docker-compose*.yml
 Symptom: Pipeline state issues — race conditions, missing rollback, secret exposure
@@ -180,7 +180,7 @@ Iterations: 15
 
 ### scenario → security → fix
 ```bash
-# Audit pipeline for secret leakage and permission escalation
+# 审计流水线的密钥泄漏和权限提升
 /autoresearch:security --fix --fail-on critical
 Scope: .github/workflows/**, .gitlab-ci.yml, Jenkinsfile, scripts/**
 Iterations: 15
@@ -195,18 +195,18 @@ Goal: Ensure CI/CD pipeline is resilient to failure modes and supply chain attac
 
 ---
 
-## Tips
+## 技巧
 
-**Always audit secrets separately.** Run `/autoresearch:security --focus secrets` on your pipeline config files. Secret leakage in CI logs is one of the most common real-world security incidents — and the hardest to detect retroactively.
+**始终单独审计密钥。** 对流水线配置文件运行 `/autoresearch:security --focus secrets`。CI 日志中的密钥泄漏是现实世界中最常见的安全事故之一——也是最难事后检测的。
 
-**Test your rollback before you need it.** Chain `:scenario` with `:debug` specifically targeting the rollback path. Many teams discover their rollback is broken during an incident — the worst possible time.
+**在需要之前测试你的回滚。** 将 `:scenario` 与 `:debug` 链接，专门针对回滚路径。许多团队在事故期间发现回滚已损坏——这是最糟糕的时机。
 
-**Treat pipeline config as production code.** YAML files in `.github/workflows/` have the same blast radius as application code — they can deploy, delete, and expose infrastructure. Review them with the same rigor.
+**将流水线配置视为生产代码。** `.github/workflows/` 中的 YAML 文件与应用代码具有相同的影响范围——它们可以部署、删除和暴露基础设施。以同样的严格程度进行审查。
 
 ---
 
 <div align="center">
 
-**[Scenario Guides](README.md)** | **[Scenario Command Reference](../autoresearch-scenario.md)** | **[Chains & Combinations](../chains-and-combinations.md)**
+**[场景指南](README.md)** | **[场景命令参考](../autoresearch-scenario.md)** | **[链式组合](../chains-and-combinations.md)**
 
 </div>

@@ -1,56 +1,56 @@
-# Scenario Guides
+# 场景指南
 
-Real-world, end-to-end walkthroughs of `/autoresearch:scenario` applied to specific domains and use cases. Each guide includes the command config, example situations generated across the 12 exploration dimensions, chain patterns, and domain-specific tips.
+将 `/autoresearch:scenario` 应用于特定领域和用例的真实端到端演练。每个指南包含命令配置、跨 12 个探索维度生成的示例情景、链式模式以及特定领域的技巧。
 
-For the command reference, see [autoresearch-scenario.md](../autoresearch-scenario.md).
+完整命令参考，请参见 [autoresearch-scenario.md](../autoresearch-scenario.md)。
 
 ---
 
-## Guides
+## 指南列表
 
-| # | Guide | Domain | Depth | Key Dimensions |
+| # | 指南 | 领域 | 深度 | 关键维度 |
 |---|-------|--------|-------|----------------|
-| 1 | [Real-Time Chat Messaging](real-time-chat-messaging.md) | software | deep | concurrent, recovery, temporal |
-| 2 | [Multi-Tenant SaaS Onboarding](multi-tenant-saas-onboarding.md) | software | standard | permission, data variation, state transition |
-| 3 | [CI/CD Pipeline Deployment](cicd-pipeline-deployment.md) | software | deep | recovery, error, state transition |
-| 4 | [Healthcare Appointment Scheduling](healthcare-appointment-scheduling.md) | business | deep | temporal, permission, concurrent |
-| 5 | [Social Media Content Moderation](social-media-content-moderation.md) | product | standard | edge case, abuse, scale |
-| 6 | [IoT Firmware Updates](iot-firmware-updates.md) | software | deep | recovery, error, scale |
-| 7 | [Document Collaboration](document-collaboration.md) | software | deep | concurrent, state transition, permission |
-| 8 | [Cross-Border Wire Transfers](cross-border-wire-transfers.md) | security | deep | abuse, permission, integration |
-| 9 | [Search Autocomplete](search-autocomplete.md) | software | standard | edge case, scale, data variation |
-| 10 | [Mobile Push Notifications](mobile-push-notifications.md) | product | standard | scale, temporal, data variation |
-| 11 | [Adversarial Architecture Decisions](adversarial-architecture-decisions.md) | software | deep | integration, state transition, edge case |
+| 1 | [实时聊天消息](real-time-chat-messaging.md) | software | deep | concurrent, recovery, temporal |
+| 2 | [多租户 SaaS 入驻](multi-tenant-saas-onboarding.md) | software | standard | permission, data variation, state transition |
+| 3 | [CI/CD 流水线部署](cicd-pipeline-deployment.md) | software | deep | recovery, error, state transition |
+| 4 | [医疗预约排程](healthcare-appointment-scheduling.md) | business | deep | temporal, permission, concurrent |
+| 5 | [社交媒体内容审核](social-media-content-moderation.md) | product | standard | edge case, abuse, scale |
+| 6 | [物联网固件更新](iot-firmware-updates.md) | software | deep | recovery, error, scale |
+| 7 | [文档协作](document-collaboration.md) | software | deep | concurrent, state transition, permission |
+| 8 | [跨境电汇](cross-border-wire-transfers.md) | security | deep | abuse, permission, integration |
+| 9 | [搜索自动补全](search-autocomplete.md) | software | standard | edge case, scale, data variation |
+| 10 | [移动推送通知](mobile-push-notifications.md) | product | standard | scale, temporal, data variation |
+| 11 | [对抗性架构决策](adversarial-architecture-decisions.md) | software | deep | integration, state transition, edge case |
 
 ---
 
-## How to Use These Guides
+## 如何使用这些指南
 
-Each guide is a self-contained example you can adapt to your own project:
+每个指南都是一个可以适配到你自己项目的独立示例：
 
-1. **Read the scenario** — understand what's being explored and why
-2. **Copy the command** — adjust scope and iterations for your codebase
-3. **Review the example situations** — see what autoresearch:scenario surfaces
-4. **Follow the chain** — each guide suggests next steps (debug, fix, security, ship, learn)
+1. **阅读场景** — 了解探索什么以及为什么
+2. **复制命令** — 根据你的代码库调整 scope 和迭代次数
+3. **审查示例情景** — 了解 autoresearch:scenario 能发现什么
+4. **跟随链式组合** — 每个指南建议后续步骤（debug、fix、security、ship、learn）
 
-## Quick Picks
+## 快速选择
 
-| I'm building... | Start with |
+| 我在构建… | 从这里开始 |
 |-----------------|------------|
-| A real-time feature (chat, collab, live updates) | [Real-Time Chat](real-time-chat-messaging.md) or [Document Collaboration](document-collaboration.md) |
-| A multi-tenant platform | [SaaS Onboarding](multi-tenant-saas-onboarding.md) |
-| DevOps / deployment automation | [CI/CD Pipeline](cicd-pipeline-deployment.md) |
-| A regulated system (health, finance) | [Healthcare Scheduling](healthcare-appointment-scheduling.md) or [Wire Transfers](cross-border-wire-transfers.md) |
-| A consumer product with UGC | [Content Moderation](social-media-content-moderation.md) |
-| Hardware / embedded systems | [IoT Firmware Updates](iot-firmware-updates.md) |
-| A search feature | [Search Autocomplete](search-autocomplete.md) |
-| Mobile notifications | [Push Notifications](mobile-push-notifications.md) |
-| Making architecture or design decisions | [Adversarial Architecture Decisions](adversarial-architecture-decisions.md) |
+| 实时功能（聊天、协作、实时更新） | [实时聊天](real-time-chat-messaging.md) 或 [文档协作](document-collaboration.md) |
+| 多租户平台 | [SaaS 入驻](multi-tenant-saas-onboarding.md) |
+| DevOps / 部署自动化 | [CI/CD 流水线](cicd-pipeline-deployment.md) |
+| 受监管系统（医疗、金融） | [医疗排程](healthcare-appointment-scheduling.md) 或 [电汇转账](cross-border-wire-transfers.md) |
+| 含用户生成内容的消费产品 | [内容审核](social-media-content-moderation.md) |
+| 硬件/嵌入式系统 | [物联网固件更新](iot-firmware-updates.md) |
+| 搜索功能 | [搜索自动补全](search-autocomplete.md) |
+| 移动通知 | [推送通知](mobile-push-notifications.md) |
+| 架构或设计决策 | [对抗性架构决策](adversarial-architecture-decisions.md) |
 
 ---
 
 <div align="center">
 
-**[Guide Index](../README.md)** | **[Scenario Command Reference](../autoresearch-scenario.md)** | **[Chains & Combinations](../chains-and-combinations.md)**
+**[指南索引](../README.md)** | **[场景命令参考](../autoresearch-scenario.md)** | **[链式组合](../chains-and-combinations.md)**
 
 </div>

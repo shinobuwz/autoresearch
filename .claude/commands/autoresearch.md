@@ -1,31 +1,31 @@
 ---
 name: autoresearch
-description: Autonomous Goal-directed Iteration. Modify, verify, keep/discard, repeat. Apply to ANY task with a measurable metric.
+description: 自主目标驱动迭代。修改、验证、保留/丢弃，循环往复。适用于任何可量化指标的任务。
 argument-hint: "[Goal: <text>] [Scope: <glob>] [Metric: <text>] [Verify: <cmd>] [Guard: <cmd>] [--iterations N]"
 ---
 
-EXECUTE IMMEDIATELY — do not deliberate, do not ask clarifying questions before reading the protocol.
+立即执行 —— 在读取协议之前不要犹豫，不要询问澄清问题。
 
-## Argument Parsing (do this FIRST, before reading any files)
+## 参数解析（最先执行）
 
-Extract these from $ARGUMENTS — the user may provide extensive context alongside config. Ignore prose and extract ONLY structured fields:
+从 $ARGUMENTS 中提取以下内容 —— 用户可能在配置旁提供大量上下文。忽略散文，仅提取结构化字段：
 
-- `Goal:` — text after "Goal:" keyword
-- `Scope:` or `--scope <glob>` — file globs after "Scope:" keyword
-- `Metric:` — text after "Metric:" keyword
-- `Verify:` — shell command after "Verify:" keyword
-- `Guard:` — shell command after "Guard:" keyword (optional)
-- `Iterations:` or `--iterations` — integer N for bounded mode (CRITICAL: if set, you MUST run exactly N iterations then stop)
+- `Goal:` —— "Goal:" 关键字后的文本
+- `Scope:` 或 `--scope <glob>` —— "Scope:" 关键字后的文件 glob
+- `Metric:` —— "Metric:" 关键字后的文本
+- `Verify:` —— "Verify:" 关键字后的 shell 命令
+- `Guard:` —— "Guard:" 关键字后的 shell 命令（可选）
+- `Iterations:` 或 `--iterations` —— 有界模式的整数 N（重要：若已设置，必须恰好运行 N 次迭代后停止）
 
-If `Iterations: N` or `--iterations N` is found, set `max_iterations = N`. Track `current_iteration` starting at 0. After iteration N, print final summary and STOP.
+若找到 `Iterations: N` 或 `--iterations N`，设置 `max_iterations = N`，从 0 开始追踪 `current_iteration`，到达迭代 N 后打印最终摘要并停止。
 
-## Execution
+## 执行
 
-1. Read the autonomous loop protocol: `.claude/skills/autoresearch/references/autonomous-loop-protocol.md`
-2. Read the results logging format: `.claude/skills/autoresearch/references/results-logging.md`
-3. If Goal, Scope, Metric, and Verify are all extracted — proceed directly to loop setup
-4. If any critical field is missing — use `AskUserQuestion` with batched questions as defined in SKILL.md "Interactive Setup" section
-5. Execute the autonomous loop: Modify → Verify → Keep/Discard → Repeat
-6. If bounded: after each iteration, check `current_iteration < max_iterations`. If not, STOP and print summary.
+1. 读取自主循环协议：`.claude/skills/autoresearch/references/autonomous-loop-protocol.md`
+2. 读取结果日志格式：`.claude/skills/autoresearch/references/results-logging.md`
+3. 若 Goal、Scope、Metric 和 Verify 均已提取 —— 直接进入循环设置
+4. 若任何关键字段缺失 —— 使用 `AskUserQuestion` 按 SKILL.md "交互式设置"部分定义的批量问题收集
+5. 执行自主循环：修改 → 验证 → 保留/丢弃 → 重复
+6. 若有界：每次迭代后检查 `current_iteration < max_iterations`，若不满足则停止并打印摘要。
 
-IMPORTANT: Start executing immediately. Stream all output live — never run in background. Never stop early unless goal achieved or max_iterations reached.
+重要：立即开始执行。实时流式输出所有内容 —— 不要在后台运行。除非达成目标或达到 max_iterations，否则不要提前停止。

@@ -1,32 +1,32 @@
 ---
 name: autoresearch:security
-description: Autonomous security audit — STRIDE threat model + OWASP Top 10 + red-team with 4 adversarial personas
+description: 自主安全审计 —— STRIDE 威胁建模 + OWASP Top 10 + 4 个对抗性角色红队测试
 argument-hint: "[--diff] [--fix] [--fail-on <severity>] [--scope <glob>] [--depth <level>] [--iterations N]"
 ---
 
-EXECUTE IMMEDIATELY — do not deliberate, do not ask clarifying questions before reading the protocol.
+立即执行 —— 在读取协议之前不要犹豫，不要询问澄清问题。
 
-## Argument Parsing (do this FIRST)
+## 参数解析（最先执行）
 
-Extract these from $ARGUMENTS — the user may provide extensive context alongside flags. Ignore prose and extract ONLY flags/config:
+从 $ARGUMENTS 中提取以下内容 —— 用户可能在标志旁提供大量上下文。忽略散文，仅提取标志/配置：
 
-- `--diff` — only audit files changed since last audit
-- `--fix` — auto-fix confirmed Critical/High findings
-- `--fail-on <severity>` — exit non-zero for CI/CD gating (critical/high/medium)
-- `--scope <glob>` or `Scope:` — file globs to audit
-- `--depth <level>` or `Depth:` — shallow (5 iterations), standard (15), deep (30+)
-- `Focus:` — specific area to focus on (e.g., "authentication and authorization")
-- `Iterations:` or `--iterations N` — integer for bounded mode (CRITICAL: run exactly N iterations then stop)
+- `--diff` —— 仅审计自上次审计以来变更的文件
+- `--fix` —— 自动修复已确认的 Critical/High 发现
+- `--fail-on <severity>` —— CI/CD 门控时以非零退出（critical/high/medium）
+- `--scope <glob>` 或 `Scope:` —— 要审计的文件 glob
+- `--depth <level>` 或 `Depth:` —— shallow（5 次迭代）、standard（15 次）、deep（30+）
+- `Focus:` —— 重点关注的特定区域（如"身份验证和授权"）
+- `Iterations:` 或 `--iterations N` —— 有界模式整数（重要：恰好运行 N 次迭代后停止）
 
-If `Iterations: N` or `--iterations N` is found, set `max_iterations = N`. Track `current_iteration` starting at 0. After iteration N, print final summary and STOP.
+若找到 `Iterations: N` 或 `--iterations N`，设置 `max_iterations = N`，从 0 开始追踪 `current_iteration`，到达迭代 N 后打印最终摘要并停止。
 
-All remaining text in $ARGUMENTS is additional context — use it to understand scope but do not treat it as flags.
+$ARGUMENTS 中剩余文本是额外上下文 —— 用于理解范围，但不视为标志。
 
-## Execution
+## 执行
 
-1. Read the security workflow: `.claude/skills/autoresearch/references/security-workflow.md`
-2. If scope is missing — use `AskUserQuestion` with batched questions per security-workflow.md
-3. Execute the 7-step security audit
-4. If bounded: after each iteration, check `current_iteration < max_iterations`. If not, STOP and print summary.
+1. 读取安全工作流：`.claude/skills/autoresearch/references/security-workflow.md`
+2. 若缺少 scope —— 按 security-workflow.md 使用 `AskUserQuestion` 批量提问
+3. 执行 7 步安全审计
+4. 若有界：每次迭代后检查 `current_iteration < max_iterations`，若不满足则停止并打印摘要。
 
-Stream all output live — never run in background.
+实时流式输出所有内容 —— 不要在后台运行。
